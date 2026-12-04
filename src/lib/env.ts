@@ -61,7 +61,7 @@ export function getSystemHealthSnapshot(): SystemHealthSnapshot {
 
   return {
     service: "webinspect-ai",
-    phase: "phase-0-foundation",
+    phase: "phase-1-design-system",
     runtime: "nodejs",
     checkedAt: new Date().toISOString(),
     readiness,

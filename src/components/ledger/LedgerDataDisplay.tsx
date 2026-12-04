@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
 import { SeverityMark } from "@/components/ledger/LedgerPrimitives";
-import type {
-  Finding,
-  FindingSeverity,
-  InspectionCategory,
-} from "@/types/inspection";
+import type { Finding, FindingSeverity, InspectionCategory } from "@/types/inspection";
 
 export function EvidenceBlock({
   pageUrl,
@@ -237,9 +233,7 @@ export function FilterBar({
         <select
           id="filter-severity"
           value={severity}
-          onChange={(e) =>
-            onSeverityChange(e.target.value as FindingSeverity | "all")
-          }
+          onChange={(e) => onSeverityChange(e.target.value as FindingSeverity | "all")}
           className="w-full min-h-[44px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1.5 font-mono-ledger text-xs"
         >
           <option value="all">All levels</option>

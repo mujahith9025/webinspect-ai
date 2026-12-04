@@ -36,8 +36,8 @@ export default function IssuesPage() {
               Findings &amp; Selector Evidence
             </h1>
             <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
-              Filter every rule failure by layer, severity, route path, or CSS
-              selector. Every claim links to exact markup proof.
+              Filter every rule failure by layer, severity, route path, or CSS selector.
+              Every claim links to exact markup proof.
             </p>
           </div>
 

@@ -27,9 +27,7 @@ export default function LiveAuditPage({
   return (
     <LedgerShell sheetCode="SHEET 01">
       <Suspense
-        fallback={
-          <LoadingState label="LOADING LIVE AUDIT SIMULATOR" rows={4} />
-        }
+        fallback={<LoadingState label="LOADING LIVE AUDIT SIMULATOR" rows={4} />}
       >
         <LiveAuditContent searchParams={searchParams} />
       </Suspense>

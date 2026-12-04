@@ -94,7 +94,19 @@ export const LEDGER_TYPE_TOKENS = [
 ] as const;
 
 export const LEDGER_MOTION_TOKENS = [
-  { token: "--motion-fast", value: "140ms", use: "Button press, focus ring, square hover" },
-  { token: "--motion-base", value: "200ms", use: "Theme switch, drawer panel, toast entry" },
-  { token: "--ease-ledger", value: "cubic-bezier(0.2, 0.8, 0.2, 1)", use: "Compositor-only crisp settle" },
+  {
+    token: "--motion-fast",
+    value: "140ms",
+    use: "Button press, focus ring, square hover",
+  },
+  {
+    token: "--motion-base",
+    value: "200ms",
+    use: "Theme switch, drawer panel, toast entry",
+  },
+  {
+    token: "--ease-ledger",
+    value: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    use: "Compositor-only crisp settle",
+  },
 ] as const;

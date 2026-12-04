@@ -26,8 +26,7 @@ export function SiteCore({
   title = "Weighted Six-Layer Health Core",
 }: SiteCoreProps) {
   const uid = useId().replace(/:/g, "");
-  const [activeCategory, setActiveCategory] =
-    useState<InspectionCategory>("seo");
+  const [activeCategory, setActiveCategory] = useState<InspectionCategory>("seo");
   const [showTextAlt, setShowTextAlt] = useState(false);
 
   const categoryMap = new Map(categories?.map((item) => [item.category, item]));
@@ -61,10 +60,7 @@ export function SiteCore({
     layerGeometries.find((g) => g.spec.category === activeCategory) ??
     layerGeometries[0];
 
-  function handleLayerKeyDown(
-    event: KeyboardEvent<SVGGElement>,
-    index: number
-  ) {
+  function handleLayerKeyDown(event: KeyboardEvent<SVGGElement>, index: number) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       const next = layerGeometries[(index + 1) % layerGeometries.length];
@@ -72,9 +68,7 @@ export function SiteCore({
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       const prev =
-        layerGeometries[
-          (index - 1 + layerGeometries.length) % layerGeometries.length
-        ];
+        layerGeometries[(index - 1 + layerGeometries.length) % layerGeometries.length];
       setActiveCategory(prev.spec.category);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -303,16 +297,14 @@ export function SiteCore({
               )}
             </div>
             <p className="mt-1.5 text-xs text-[var(--ink-muted)]">
-              {activeLayer.entry?.notMeasuredReason ??
-                activeLayer.spec.description}
+              {activeLayer.entry?.notMeasuredReason ?? activeLayer.spec.description}
             </p>
           </div>
 
           <ul className="divide-y border-t border-b">
             {layerGeometries.map((layer) => {
               const selected = layer.spec.category === activeCategory;
-              const hasCritical =
-                (layer.entry?.findingCounts.critical ?? 0) > 0;
+              const hasCritical = (layer.entry?.findingCounts.critical ?? 0) > 0;
               return (
                 <li key={layer.spec.category}>
                   <button
@@ -326,9 +318,7 @@ export function SiteCore({
                       <span className="font-mono-ledger text-xs text-[var(--ink-muted)] mr-2">
                         {layer.spec.code}
                       </span>
-                      <span className="font-medium text-sm">
-                        {layer.spec.label}
-                      </span>
+                      <span className="font-medium text-sm">{layer.spec.label}</span>
                       <span className="font-mono-ledger text-xs text-[var(--ink-muted)] ml-2">
                         ({layer.spec.weight}%)
                       </span>
@@ -365,11 +355,21 @@ export function SiteCore({
             </caption>
             <thead>
               <tr className="border-b text-[var(--ink-muted)] uppercase">
-                <th scope="col" className="py-2 pr-3">Layer</th>
-                <th scope="col" className="py-2 pr-3">Weight</th>
-                <th scope="col" className="py-2 pr-3">Status</th>
-                <th scope="col" className="py-2 pr-3">Score</th>
-                <th scope="col" className="py-2">Notes</th>
+                <th scope="col" className="py-2 pr-3">
+                  Layer
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  Weight
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  Status
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  Score
+                </th>
+                <th scope="col" className="py-2">
+                  Notes
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">

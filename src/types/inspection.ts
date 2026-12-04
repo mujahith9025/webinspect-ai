@@ -1,10 +1,5 @@
 export type InspectionCategory =
-  | "seo"
-  | "performance"
-  | "accessibility"
-  | "links"
-  | "images"
-  | "content";
+  "seo" | "performance" | "accessibility" | "links" | "images" | "content";
 
 export type FindingSeverity = "critical" | "high" | "medium" | "low";
 
@@ -15,21 +10,10 @@ export type FindingEffort = "quick" | "moderate" | "substantial";
 export type CheckMeasurementStatus = "measured" | "not_measured";
 
 export type PageCrawlStatus =
-  | "queued"
-  | "crawling"
-  | "passed"
-  | "warnings"
-  | "critical"
-  | "not_measured"
-  | "error";
+  "queued" | "crawling" | "passed" | "warnings" | "critical" | "not_measured" | "error";
 
 export type InspectionRunStatus =
-  | "idle"
-  | "validating"
-  | "crawling"
-  | "analyzing"
-  | "completed"
-  | "failed";
+  "idle" | "validating" | "crawling" | "analyzing" | "completed" | "failed";
 
 export interface CategoryWeightSpec {
   category: InspectionCategory;
@@ -74,8 +58,7 @@ export const SITE_CORE_LAYERS: readonly CategoryWeightSpec[] = [
     label: "Link Integrity",
     shortLabel: "LINKS",
     weight: 10,
-    description:
-      "Internal and outbound HTTP status, redirect chains, anchor clarity.",
+    description: "Internal and outbound HTTP status, redirect chains, anchor clarity.",
   },
   {
     category: "images",
@@ -92,8 +75,7 @@ export const SITE_CORE_LAYERS: readonly CategoryWeightSpec[] = [
     label: "Content & Structure",
     shortLabel: "CONT",
     weight: 10,
-    description:
-      "Heading hierarchy, semantic density, duplicate copy, language tags.",
+    description: "Heading hierarchy, semantic density, duplicate copy, language tags.",
   },
 ] as const;
 
@@ -161,7 +143,7 @@ export interface ServiceReadinessItem {
 
 export interface SystemHealthSnapshot {
   service: "webinspect-ai";
-  phase: "phase-0-foundation" | "phase-1-design-system";
+  phase: "phase-0-foundation" | "phase-1-design-system" | "phase-2-foundation-data";
   runtime: "nodejs";
   checkedAt: string;
   readiness: ServiceReadinessItem[];

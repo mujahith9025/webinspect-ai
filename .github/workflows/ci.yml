@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "phase-*"]
   pull_request:
-    branches: [main]
+    branches: [main, "phase-*"]
 
 jobs:
   verify:
@@ -25,11 +25,17 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Format check
+        run: npm run format:check
+
       - name: Typecheck
         run: npm run typecheck
 
       - name: Lint
         run: npm run lint
+
+      - name: Unit & RLS checks
+        run: npm test
 
       - name: Build
         run: npm run build

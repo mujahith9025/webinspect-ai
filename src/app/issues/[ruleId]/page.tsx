@@ -1,23 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  EvidenceBlock,
-  MarginNote,
-} from "@/components/ledger/LedgerDataDisplay";
+import { EvidenceBlock, MarginNote } from "@/components/ledger/LedgerDataDisplay";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
-import {
-  SampleBanner,
-  SeverityMark,
-} from "@/components/ledger/LedgerPrimitives";
+import { SampleBanner, SeverityMark } from "@/components/ledger/LedgerPrimitives";
 import { LEDGER_STATE_COPY } from "@/lib/microcopy";
 import { pagePathToSlug } from "@/lib/page-slug";
 import { SAMPLE_FINDINGS, SAMPLE_INSPECTION_RUN } from "@/lib/sample-report";
 
 export const metadata: Metadata = {
   title: "Finding Detail | WebInspect AI",
-  description:
-    "Focused 1:1 snippet-to-margin-note finding proof and code patch sheet.",
+  description: "Focused 1:1 snippet-to-margin-note finding proof and code patch sheet.",
 };
 
 export function generateStaticParams() {
@@ -53,8 +46,14 @@ export default async function FindingDetailPage({
           meta={`${SAMPLE_INSPECTION_RUN.targetUrl} · RULE ${finding.ruleId}`}
         />
 
-        <nav aria-label="Breadcrumb" className="font-mono-ledger text-xs text-[var(--ink-muted)]">
-          <Link href="/issues" className="underline underline-offset-4 hover:text-[var(--ink)]">
+        <nav
+          aria-label="Breadcrumb"
+          className="font-mono-ledger text-xs text-[var(--ink-muted)]"
+        >
+          <Link
+            href="/issues"
+            className="underline underline-offset-4 hover:text-[var(--ink)]"
+          >
             Issues
           </Link>{" "}
           / <span>{finding.ruleId}</span>

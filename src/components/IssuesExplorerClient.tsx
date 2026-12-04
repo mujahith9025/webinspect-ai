@@ -11,11 +11,7 @@ import {
 import { LedgerDrawer } from "@/components/ledger/LedgerOverlays";
 import { EmptyState, LedgerButton } from "@/components/ledger/LedgerPrimitives";
 import { pagePathToSlug } from "@/lib/page-slug";
-import type {
-  Finding,
-  FindingSeverity,
-  InspectionCategory,
-} from "@/types/inspection";
+import type { Finding, FindingSeverity, InspectionCategory } from "@/types/inspection";
 
 export function IssuesExplorerClient({ findings }: { findings: Finding[] }) {
   const [search, setSearch] = useState("");
@@ -49,9 +45,7 @@ export function IssuesExplorerClient({ findings }: { findings: Finding[] }) {
   }, [findings, category, severity, pageFilter, search]);
 
   const active =
-    filtered.find((f) => f.ruleId === selectedRuleId) ??
-    filtered[0] ??
-    findings[0];
+    filtered.find((f) => f.ruleId === selectedRuleId) ?? filtered[0] ?? findings[0];
 
   function getPageSlugFromUrl(pageUrl: string): string {
     try {

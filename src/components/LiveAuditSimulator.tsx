@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PageField } from "@/components/PageField";
-import {
-  LedgerTable,
-  type LedgerColumn,
-} from "@/components/ledger/LedgerDataDisplay";
+import { LedgerTable, type LedgerColumn } from "@/components/ledger/LedgerDataDisplay";
 import {
   EmptyState,
   ErrorState,
@@ -87,7 +84,8 @@ function mapPagesForStage(stage: AuditPreviewStage): CrawledPageSummary[] {
     if (stage === "validating") {
       return {
         ...page,
-        status: index === 0 ? ("crawling" as PageCrawlStatus) : ("queued" as PageCrawlStatus),
+        status:
+          index === 0 ? ("crawling" as PageCrawlStatus) : ("queued" as PageCrawlStatus),
         httpStatus: null,
         findingCount: 0,
         criticalCount: 0,
@@ -111,7 +109,10 @@ function mapPagesForStage(stage: AuditPreviewStage): CrawledPageSummary[] {
     if (stage === "error") {
       return {
         ...page,
-        status: index < 2 ? ("error" as PageCrawlStatus) : ("not_measured" as PageCrawlStatus),
+        status:
+          index < 2
+            ? ("error" as PageCrawlStatus)
+            : ("not_measured" as PageCrawlStatus),
         httpStatus: index < 2 ? 403 : null,
       };
     }
@@ -119,19 +120,18 @@ function mapPagesForStage(stage: AuditPreviewStage): CrawledPageSummary[] {
   });
 }
 
-export function LiveAuditSimulator({
-  initialTarget,
-}: {
-  initialTarget?: string;
-}) {
+export function LiveAuditSimulator({ initialTarget }: { initialTarget?: string }) {
   const [urlInput, setUrlInput] = useState(initialTarget || SAMPLE_ORIGIN);
   const [stage, setStage] = useState<AuditPreviewStage>("crawling");
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [validationError, setValidationError] =
-    useState<MicrocopyNotice | null>(() => {
-      const check = validatePublicUrlInput(initialTarget || SAMPLE_ORIGIN);
-      return check.ok ? null : check.notice;
-    });
+  const [validationError, setValidationError] = useState<MicrocopyNotice | null>(() => {
+    const check = validatePublicUrlInput(initialTarget || SAMPLE_ORIGIN);
+    return check.ok ? null : check.notice;
+  });
+
+  const [guestPending, setGuestPending] = useState(false);
+  const [guestStatusText, setGuestStatusText] = useState<string | null>(null);
+  const [guestNotice, setGuestNotice] = useState<MicrocopyNotice | null>(null);
 
   const stagePages = useMemo(() => mapPagesForStage(stage), [stage]);
 
@@ -205,7 +205,8 @@ export function LiveAuditSimulator({
         step: "02 Crawl",
         phase: "Static HTML",
         status: "22 Measured / 2 Blocked",
-        detail: "/rss.xml (non-HTML) and /admin/preview (HTTP 403) stayed Not measured.",
+        detail:
+          "/rss.xml (non-HTML) and /admin/preview (HTTP 403) stayed Not measured.",
       },
       {
         step: "03 Content",
@@ -228,6 +229,43 @@ export function LiveAuditSimulator({
     setStage("crawling");
   }
 
+  async function handleStartGuestAudit() {
+    const res = validatePublicUrlInput(urlInput);
+    if (!res.ok) {
+      setGuestNotice(res.notice);
+      return;
+    }
+
+    setGuestPending(true);
+    setGuestNotice(null);
+    setGuestStatusText(null);
+    try {
+      const response = await fetch("/api/audits/guest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: res.normalizedUrl }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        setGuestNotice({
+          code: "RATE_LIMIT_REACHED",
+          happened: payload.happened ?? "Guest audit request was rejected.",
+          nextAction:
+            payload.nextAction ??
+            "Sign in on /sign-in to claim guest data and continue.",
+        });
+        return;
+      }
+
+      setStage("validating");
+      setGuestStatusText(
+        `Guest audit ${payload.audit.id.slice(0, 8)} queued (10-page limit, ${payload.audit.scoring_version}). Sign in anytime on /sign-in to claim it.`
+      );
+    } finally {
+      setGuestPending(false);
+    }
+  }
+
   return (
     <div className="space-y-8">
       <SampleBanner
@@ -235,10 +273,7 @@ export function LiveAuditSimulator({
         meta={`TARGET: ${urlInput.trim() || SAMPLE_ORIGIN} · PHASE 1 STATE SIMULATOR`}
       />
 
-      <section
-        aria-labelledby="live-audit-heading"
-        className="border-b pb-6 space-y-5"
-      >
+      <section aria-labelledby="live-audit-heading" className="border-b pb-6 space-y-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
@@ -251,8 +286,8 @@ export function LiveAuditSimulator({
               Inspection Queue &amp; Crawl Stream
             </h1>
             <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
-              Preview every queue state defined in the Inspection Ledger
-              contract before connecting background crawl workers in Phase 2.
+              Preview every queue state defined in the Inspection Ledger contract before
+              connecting background crawl workers in Phase 2.
             </p>
           </div>
 
@@ -291,7 +326,37 @@ export function LiveAuditSimulator({
             />
           </div>
           <LedgerButton type="submit">Preview Run States</LedgerButton>
+          <LedgerButton
+            variant="secondary"
+            disabled={guestPending}
+            onClick={handleStartGuestAudit}
+          >
+            {guestPending ? "Queueing Guest..." : "Start Guest Audit (10p cap)"}
+          </LedgerButton>
         </form>
+
+        {guestNotice && (
+          <ErrorState
+            notice={guestNotice}
+            action={
+              <Link
+                href="/sign-in"
+                className="ledger-btn border bg-[var(--paper)] px-3 py-1.5 font-mono-ledger text-xs uppercase hover:bg-[var(--paper-elevated)]"
+              >
+                Sign In to Claim &amp; Continue
+              </Link>
+            }
+          />
+        )}
+
+        {guestStatusText && (
+          <div
+            role="status"
+            className="border border-[var(--ink)] bg-[var(--paper-elevated)] p-3 font-mono-ledger text-xs"
+          >
+            {guestStatusText}
+          </div>
+        )}
 
         <div
           role="group"

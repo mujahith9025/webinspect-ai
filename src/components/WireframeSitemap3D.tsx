@@ -32,8 +32,7 @@ export function WireframeSitemapCanvas({ unfolded }: { unfolded: boolean }) {
 
     const rootStyle = getComputedStyle(document.documentElement);
     const inkHex = rootStyle.getPropertyValue("--ink").trim() || "#16181A";
-    const signalHex =
-      rootStyle.getPropertyValue("--signal").trim() || "#B92F18";
+    const signalHex = rootStyle.getPropertyValue("--signal").trim() || "#B92F18";
 
     const inkMat = new THREE.LineBasicMaterial({ color: inkHex });
     const signalMat = new THREE.LineBasicMaterial({ color: signalHex });
@@ -70,12 +69,7 @@ export function WireframeSitemapCanvas({ unfolded }: { unfolded: boolean }) {
     ];
 
     const childMeshes = childSpecs.map((spec) => {
-      const node = makeWireNode(
-        0.75,
-        0.22,
-        0.42,
-        spec.critical ? signalMat : inkMat
-      );
+      const node = makeWireNode(0.75, 0.22, 0.42, spec.critical ? signalMat : inkMat);
       node.position.set(
         unfolded ? spec.x : 0,
         unfolded ? spec.y : 0.72,
@@ -91,39 +85,33 @@ export function WireframeSitemapCanvas({ unfolded }: { unfolded: boolean }) {
           unfolded ? spec.z : 0
         ),
       ]);
-      group.add(
-        new THREE.Line(lineGeom, spec.critical ? signalMat : inkMat)
-      );
+      group.add(new THREE.Line(lineGeom, spec.critical ? signalMat : inkMat));
       return node;
     });
 
     if (unfolded) {
       subSpecs.forEach((spec) => {
         const parent = childMeshes[spec.parent];
-        const node = makeWireNode(
-          0.56,
-          0.18,
-          0.32,
-          spec.critical ? signalMat : inkMat
-        );
+        const node = makeWireNode(0.56, 0.18, 0.32, spec.critical ? signalMat : inkMat);
         node.position.set(spec.x, spec.y, spec.z);
         group.add(node);
 
         const lineGeom = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(parent.position.x, parent.position.y - 0.11, parent.position.z),
+          new THREE.Vector3(
+            parent.position.x,
+            parent.position.y - 0.11,
+            parent.position.z
+          ),
           new THREE.Vector3(spec.x, spec.y + 0.09, spec.z),
         ]);
-        group.add(
-          new THREE.Line(lineGeom, spec.critical ? signalMat : inkMat)
-        );
+        group.add(new THREE.Line(lineGeom, spec.critical ? signalMat : inkMat));
       });
     }
 
     function applyThemeColors() {
       const style = getComputedStyle(document.documentElement);
       const nextInk = style.getPropertyValue("--ink").trim() || "#16181A";
-      const nextSignal =
-        style.getPropertyValue("--signal").trim() || "#B92F18";
+      const nextSignal = style.getPropertyValue("--signal").trim() || "#B92F18";
       inkMat.color.set(nextInk);
       signalMat.color.set(nextSignal);
       renderer.render(scene, camera);

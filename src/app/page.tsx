@@ -25,9 +25,8 @@ export default function HomePage() {
                 Inspect every page. Prove every fix.
               </h1>
               <p className="mt-2.5 text-sm sm:text-base text-[var(--ink-muted)] max-w-[60ch]">
-                Deterministic checks for SEO, performance, accessibility, links,
-                images, and content — with selector evidence and plain-language
-                fix drafts.
+                Deterministic checks for SEO, performance, accessibility, links, images,
+                and content — with selector evidence and plain-language fix drafts.
               </p>
             </div>
 
@@ -47,7 +46,10 @@ export default function HomePage() {
       <Suspense
         fallback={
           <div className="min-h-[260px]">
-            <LoadingState label="06 // RUNTIME READINESS — CHECKING ENVIRONMENT" rows={4} />
+            <LoadingState
+              label="06 // RUNTIME READINESS — CHECKING ENVIRONMENT"
+              rows={4}
+            />
           </div>
         }
       >

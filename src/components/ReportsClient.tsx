@@ -32,7 +32,8 @@ export function ReportsClient({ run }: { run: InspectionRunSummary }) {
       "",
       "## Recorded Findings",
       ...run.findings.map(
-        (f) => `- [${f.severity.toUpperCase()}] ${f.ruleId} (${f.pageUrl}): ${f.evidence}`
+        (f) =>
+          `- [${f.severity.toUpperCase()}] ${f.ruleId} (${f.pageUrl}): ${f.evidence}`
       ),
     ];
     return lines.join("\n");
@@ -66,9 +67,7 @@ export function ReportsClient({ run }: { run: InspectionRunSummary }) {
         >
           Copy JSON
         </LedgerButton>
-        <LedgerButton onClick={() => window.print()}>
-          Print / Save PDF
-        </LedgerButton>
+        <LedgerButton onClick={() => window.print()}>Print / Save PDF</LedgerButton>
       </div>
 
       <LedgerTabs
@@ -107,9 +106,9 @@ export function ReportsClient({ run }: { run: InspectionRunSummary }) {
                       {run.targetUrl}
                     </h2>
                     <p className="text-sm text-[var(--ink-muted)] max-w-[55ch]">
-                      Archival verification cover certifying selector-level
-                      evidence across {run.pages.length} sampled routes and{" "}
-                      {run.findings.length} recorded findings.
+                      Archival verification cover certifying selector-level evidence
+                      across {run.pages.length} sampled routes and {run.findings.length}{" "}
+                      recorded findings.
                     </p>
                   </div>
 

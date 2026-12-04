@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ErrorState, LedgerButton } from "@/components/ledger/LedgerPrimitives";
 import { validatePublicUrlInput, type MicrocopyNotice } from "@/lib/microcopy";
@@ -12,8 +13,49 @@ interface IntakeState {
 }
 
 export function UrlIntakeForm({ compact = false }: { compact?: boolean }) {
+  const router = useRouter();
   const [urlValue, setUrlValue] = useState("");
   const [state, setState] = useState<IntakeState>({ status: "idle" });
+  const [launching, setLaunching] = useState(false);
+
+  async function handleStartAudit() {
+    if (!state.normalizedUrl) return;
+    setLaunching(true);
+    try {
+      let response = await fetch("/api/audits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: state.normalizedUrl }),
+      });
+
+      if (response.status === 401) {
+        response = await fetch("/api/audits/guest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: state.normalizedUrl }),
+        });
+      }
+
+      const payload = await response.json();
+      if (!response.ok) {
+        setState({
+          status: "error",
+          notice: {
+            code: payload.error ?? "SAVE_FAILED",
+            happened: payload.happened ?? "Could not start live audit.",
+            nextAction:
+              payload.nextAction ??
+              "Sign in on /sign-in or open /audit to review run states.",
+          },
+        });
+        return;
+      }
+
+      router.push(`/audit/${payload.audit.id}`);
+    } finally {
+      setLaunching(false);
+    }
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,20 +114,25 @@ export function UrlIntakeForm({ compact = false }: { compact?: boolean }) {
         <div
           role="status"
           aria-live="polite"
-          className="border-l-2 border-[var(--ink)] bg-[var(--paper-elevated)] p-3.5 rounded-[2px] space-y-1.5"
+          className="border-l-2 border-[var(--ink)] bg-[var(--paper-elevated)] p-3.5 rounded-[2px] space-y-2.5"
         >
           <p className="font-mono-ledger text-xs">TARGET: {state.normalizedUrl}</p>
-          <p className="text-sm">
-            URL syntax and public-host policy verified. Live crawling executes in Phase
-            2; review the clearly labelled SAMPLE report below or inspect{" "}
-            <Link
-              href="/audit"
-              className="underline underline-offset-4 font-medium hover:text-[var(--signal)]"
+          <div className="flex flex-wrap items-center gap-3">
+            <LedgerButton
+              type="button"
+              variant="primary"
+              disabled={launching}
+              onClick={handleStartAudit}
             >
-              Live Audit UI states
+              {launching ? "Starting Live Crawl..." : "Run Live Audit"}
+            </LedgerButton>
+            <Link
+              href={`/audit?target=${encodeURIComponent(state.normalizedUrl)}`}
+              className="underline underline-offset-4 text-xs font-mono-ledger uppercase hover:text-[var(--signal)]"
+            >
+              Open Audit Queue
             </Link>
-            .
-          </p>
+          </div>
         </div>
       )}
     </div>

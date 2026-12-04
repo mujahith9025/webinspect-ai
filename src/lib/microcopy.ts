@@ -1,3 +1,5 @@
+import { isBlockedIp } from "@/features/crawler/ip-ranges";
+
 export type ErrorCode =
   | "URL_REQUIRED"
   | "UNSUPPORTED_SCHEME"
@@ -125,29 +127,87 @@ export function validatePublicUrlInput(
     : `https://${trimmed}`;
 
   try {
+    if (/[\u0000-\u001f\u007f\s]/.test(withScheme)) {
+      return { ok: false, notice: LEDGER_ERRORS.INVALID_URL_SYNTAX };
+    }
+
+    const schemeSep = withScheme.indexOf("://");
+    if (schemeSep > 0) {
+      const rest = withScheme.slice(schemeSep + 3);
+      const authorityEnd = rest.search(/[/?#]/);
+      const authority = authorityEnd === -1 ? rest : rest.slice(0, authorityEnd);
+      if (authority.includes("@")) {
+        return {
+          ok: false,
+          notice: {
+            code: "TARGET_BLOCKED_SSRF",
+            happened:
+              "Embedded URL credentials (user:pass@) are rejected by the SSRF guard.",
+            nextAction:
+              "Remove credentials from the address and enter a plain public http:// or https:// URL.",
+          },
+        };
+      }
+    }
+
     const parsed = new URL(withScheme);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return { ok: false, notice: LEDGER_ERRORS.UNSUPPORTED_SCHEME };
     }
 
-    const host = parsed.hostname.toLowerCase();
-    const isPrivateOrLocal =
-      host === "localhost" ||
-      host.endsWith(".localhost") ||
-      host.endsWith(".local") ||
-      host.endsWith(".internal") ||
-      host === "::1" ||
-      /^127\./.test(host) ||
-      /^10\./.test(host) ||
-      /^192\.168\./.test(host) ||
-      /^169\.254\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+    if (parsed.username || parsed.password) {
+      return {
+        ok: false,
+        notice: {
+          code: "TARGET_BLOCKED_SSRF",
+          happened:
+            "Embedded URL credentials (user:pass@) are rejected by the SSRF guard.",
+          nextAction:
+            "Remove credentials from the address and enter a plain public http:// or https:// URL.",
+        },
+      };
+    }
 
-    if (isPrivateOrLocal) {
+    const host = parsed.hostname.toLowerCase();
+    const unbracketedHost =
+      host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+
+    const isLocalHostname =
+      unbracketedHost === "localhost" ||
+      unbracketedHost.endsWith(".localhost") ||
+      unbracketedHost.endsWith(".local") ||
+      unbracketedHost.endsWith(".internal") ||
+      unbracketedHost === "metadata.google.internal";
+
+    if (isLocalHostname) {
       return { ok: false, notice: LEDGER_ERRORS.TARGET_BLOCKED_SSRF };
     }
 
-    if (!host || !host.includes(".")) {
+    const isLiteralIp =
+      /^[0-9.]+$/.test(unbracketedHost) || unbracketedHost.includes(":");
+    if (isLiteralIp && isBlockedIp(unbracketedHost).blocked) {
+      return { ok: false, notice: LEDGER_ERRORS.TARGET_BLOCKED_SSRF };
+    }
+
+    if (
+      parsed.port !== "" &&
+      !(
+        (parsed.protocol === "http:" && parsed.port === "80") ||
+        (parsed.protocol === "https:" && parsed.port === "443")
+      )
+    ) {
+      return {
+        ok: false,
+        notice: {
+          code: "TARGET_BLOCKED_SSRF",
+          happened: `Port :${parsed.port} is disallowed. Only standard web ports 80 (http) and 443 (https) are permitted.`,
+          nextAction:
+            "Remove the custom port and inspect a public http:// (80) or https:// (443) target.",
+        },
+      };
+    }
+
+    if (!unbracketedHost || (!isLiteralIp && !unbracketedHost.includes("."))) {
       return { ok: false, notice: LEDGER_ERRORS.INVALID_URL_SYNTAX };
     }
 

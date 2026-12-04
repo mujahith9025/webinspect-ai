@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { PageField } from "@/components/PageField";
 import { LedgerTable, type LedgerColumn } from "@/components/ledger/LedgerDataDisplay";
@@ -121,6 +122,7 @@ function mapPagesForStage(stage: AuditPreviewStage): CrawledPageSummary[] {
 }
 
 export function LiveAuditSimulator({ initialTarget }: { initialTarget?: string }) {
+  const router = useRouter();
   const [urlInput, setUrlInput] = useState(initialTarget || SAMPLE_ORIGIN);
   const [stage, setStage] = useState<AuditPreviewStage>("crawling");
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
@@ -130,6 +132,8 @@ export function LiveAuditSimulator({ initialTarget }: { initialTarget?: string }
   });
 
   const [guestPending, setGuestPending] = useState(false);
+  const [livePending, setLivePending] = useState(false);
+  const [createdAuditId, setCreatedAuditId] = useState<string | null>(null);
   const [guestStatusText, setGuestStatusText] = useState<string | null>(null);
   const [guestNotice, setGuestNotice] = useState<MicrocopyNotice | null>(null);
 
@@ -248,7 +252,7 @@ export function LiveAuditSimulator({ initialTarget }: { initialTarget?: string }
       const payload = await response.json();
       if (!response.ok) {
         setGuestNotice({
-          code: "RATE_LIMIT_REACHED",
+          code: payload.error ?? "RATE_LIMIT_REACHED",
           happened: payload.happened ?? "Guest audit request was rejected.",
           nextAction:
             payload.nextAction ??
@@ -258,11 +262,53 @@ export function LiveAuditSimulator({ initialTarget }: { initialTarget?: string }
       }
 
       setStage("validating");
+      setCreatedAuditId(payload.audit.id as string);
       setGuestStatusText(
-        `Guest audit ${payload.audit.id.slice(0, 8)} queued (10-page limit, ${payload.audit.scoring_version}). Sign in anytime on /sign-in to claim it.`
+        `Guest audit ${payload.audit.id.slice(0, 8)} queued (10-page / depth-5 cap).`
       );
+      router.push(`/audit/${payload.audit.id}`);
     } finally {
       setGuestPending(false);
+    }
+  }
+
+  async function handleStartLiveAudit() {
+    const res = validatePublicUrlInput(urlInput);
+    if (!res.ok) {
+      setValidationError(res.notice);
+      setStage("error");
+      return;
+    }
+
+    setLivePending(true);
+    setValidationError(null);
+    setGuestNotice(null);
+    try {
+      const memberResp = await fetch("/api/audits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: res.normalizedUrl }),
+      });
+
+      if (memberResp.status === 401) {
+        await handleStartGuestAudit();
+        return;
+      }
+
+      const payload = await memberResp.json();
+      if (!memberResp.ok) {
+        setValidationError({
+          code: payload.error ?? "TARGET_BLOCKED_SSRF",
+          happened: payload.happened ?? "Could not start live audit.",
+          nextAction: payload.nextAction ?? "Verify target URL policy and try again.",
+        });
+        setStage("error");
+        return;
+      }
+
+      router.push(`/audit/${payload.audit.id}`);
+    } finally {
+      setLivePending(false);
     }
   }
 
@@ -286,8 +332,9 @@ export function LiveAuditSimulator({ initialTarget }: { initialTarget?: string }
               Inspection Queue &amp; Crawl Stream
             </h1>
             <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
-              Preview every queue state defined in the Inspection Ledger contract before
-              connecting background crawl workers in Phase 2.
+              Launch a live SSRF-guarded crawl (50 pages / depth 5 for members, 10 pages
+              for guests) streamed via Supabase Realtime, or inspect simulator states
+              below.
             </p>
           </div>
 
@@ -325,10 +372,20 @@ export function LiveAuditSimulator({ initialTarget }: { initialTarget?: string }
               className="w-full rounded-[2px] border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-sm text-[var(--ink)]"
             />
           </div>
-          <LedgerButton type="submit">Preview Run States</LedgerButton>
+          <LedgerButton
+            type="button"
+            variant="primary"
+            disabled={livePending || guestPending}
+            onClick={handleStartLiveAudit}
+          >
+            {livePending ? "Starting Crawl..." : "Start Live Audit"}
+          </LedgerButton>
+          <LedgerButton type="submit" variant="secondary">
+            Preview Run States
+          </LedgerButton>
           <LedgerButton
             variant="secondary"
-            disabled={guestPending}
+            disabled={guestPending || livePending}
             onClick={handleStartGuestAudit}
           >
             {guestPending ? "Queueing Guest..." : "Start Guest Audit (10p cap)"}
@@ -352,9 +409,17 @@ export function LiveAuditSimulator({ initialTarget }: { initialTarget?: string }
         {guestStatusText && (
           <div
             role="status"
-            className="border border-[var(--ink)] bg-[var(--paper-elevated)] p-3 font-mono-ledger text-xs"
+            className="border border-[var(--ink)] bg-[var(--paper-elevated)] p-3 font-mono-ledger text-xs flex flex-wrap items-center justify-between gap-2"
           >
-            {guestStatusText}
+            <span>{guestStatusText}</span>
+            {createdAuditId && (
+              <Link
+                href={`/audit/${createdAuditId}`}
+                className="underline underline-offset-4 font-semibold hover:text-[var(--signal)]"
+              >
+                Open Live Audit Stream
+              </Link>
+            )}
           </div>
         )}
 

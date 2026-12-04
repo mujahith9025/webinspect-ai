@@ -1,9 +1,12 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { LIGHTHOUSE_ENGINE_VERSION, SCORING_VERSION } from "@/analyzers/contracts";
 import { getAuthenticatedUser } from "@/features/auth/session";
+import { createInitialCheckpoint } from "@/features/crawler/discovery";
+import { createSupabaseAuditStore } from "@/features/crawler/jobs";
+import { runCrawlStep } from "@/features/crawler/runner";
 import {
   createGuestCookieOptions,
   GUEST_AUDIT_LIMIT,
@@ -224,6 +227,59 @@ export async function POST(request: NextRequest) {
       targetUrl: normalized.origin,
     },
   });
+
+  const store = createSupabaseAuditStore(admin);
+  await store.ensureJobForAudit(
+    {
+      ...(auditRow as Parameters<typeof store.ensureJobForAudit>[0]),
+      user_id: null,
+      guest_token_hash: tokenHash,
+      max_depth: 5,
+      pages_discovered: 0,
+      pages_crawled: 0,
+      pages_blocked: 0,
+      overall_score: null,
+      error_code: null,
+      blocked_reason: null,
+      cancel_requested_at: null,
+      started_at: null,
+      completed_at: null,
+      updated_at: auditRow.created_at,
+    },
+    createInitialCheckpoint(normalized.origin, normalized.origin)
+  );
+
+  await store.appendLog({
+    audit_id: auditRow.id,
+    user_id: null,
+    guest_token_hash: tokenHash,
+    level: "info",
+    stage: "queued",
+    message: `Guest inspection queued for ${normalized.origin} (${GUEST_PAGE_LIMIT}-page / depth-5 cap).`,
+    url: normalized.origin,
+  });
+
+  const shouldKickOff =
+    parsedBody.data.url.length > 0 && request.nextUrl.searchParams.get("defer") !== "1";
+
+  if (shouldKickOff) {
+    after(async () => {
+      try {
+        await runCrawlStep({
+          store: createSupabaseAuditStore(admin),
+          auditId: auditRow.id,
+          workerId: `guest-init-${crypto.randomUUID().slice(0, 8)}`,
+          batchSize: 3,
+          limits: {
+            maxPages: GUEST_PAGE_LIMIT,
+            maxDepth: 5,
+          },
+        });
+      } catch {
+        // Subsequent client /step requests or stale lease recovery will resume cleanly.
+      }
+    });
+  }
 
   const isSecure = request.nextUrl.protocol === "https:";
   const signedCookieValue = signGuestTokenCookie(tokenId, secret);

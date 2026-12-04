@@ -1,3 +1,4 @@
+import type { RenderedPageTelemetry } from "@/analyzers/types";
 import type { AuditStatus } from "@/workers/contracts";
 
 export type { AuditStatus };
@@ -241,6 +242,8 @@ export interface BrowserRenderOptions {
   guardOptions?: GuardOptions;
   /** Prefer @vercel/sandbox execution in production when configured, falling back to local sandboxed Playwright. */
   useVercelSandbox?: boolean;
+  /** When true, inject axe-core + collect bounding rects, tap targets, focus checks, rendered image dimensions, and viewport screenshot. */
+  collectTelemetry?: boolean;
 }
 
 export type BrowserRenderResult =
@@ -254,6 +257,7 @@ export type BrowserRenderResult =
       blockedSubrequests: number;
       renderMode: "browser";
       loadMs: number;
+      telemetry?: RenderedPageTelemetry | null;
     }
   | {
       ok: false;

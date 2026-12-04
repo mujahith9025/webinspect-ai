@@ -1,3 +1,9 @@
+import { probeSitemapEntriesForSeo, runAllPhase4Analyzers } from "@/analyzers/index";
+import type {
+  AnalyzedPageInput,
+  AnalyzerSiteContext,
+  RenderedPageTelemetry,
+} from "@/analyzers/types";
 import { renderPageInSandbox } from "@/features/crawler/browser-render";
 import {
   createInitialCheckpoint,
@@ -36,6 +42,10 @@ export interface RunCrawlStepOptions {
   limits?: Partial<CrawlerLimits>;
   useVercelSandbox?: boolean;
   retryBaseDelayMs?: number;
+  /** Capture live Chromium axe-core, tap targets, focus & screenshots on every crawled page. */
+  collectRenderedTelemetry?: boolean;
+  /** Run all 5+1 Phase 4 analyzers upon crawl completion (defaults to true when store supports finding persistence). */
+  runAnalyzers?: boolean;
 }
 
 export interface RunCrawlToCompletionOptions extends RunCrawlStepOptions {
@@ -145,9 +155,21 @@ async function finalizeAnalyzingScoringDone(params: {
   checkpoint: FrontierCheckpoint;
   pagesBlocked: number;
   pagesProcessedInBatch: number;
+  runAnalyzers: boolean;
+  guardOptions?: GuardOptions;
+  robots?: RobotsEvaluation;
 }): Promise<StepRunResult> {
-  const { store, audit, workerId, checkpoint, pagesBlocked, pagesProcessedInBatch } =
-    params;
+  const {
+    store,
+    audit,
+    workerId,
+    checkpoint,
+    pagesBlocked,
+    pagesProcessedInBatch,
+    runAnalyzers,
+    guardOptions,
+    robots,
+  } = params;
   const auditId = audit.id;
 
   const cleanCheckpoint: FrontierCheckpoint =
@@ -171,8 +193,165 @@ async function finalizeAnalyzingScoringDone(params: {
       guest_token_hash: audit.guest_token_hash,
       level: "info",
       stage: "analyzing",
-      message: `Crawl frontier complete (${cleanCheckpoint.visited.length} page(s) visited). Running analysis pass.`,
+      message: `Crawl frontier complete (${cleanCheckpoint.visited.length} page(s) visited). Running Phase 4 analyzers.`,
     });
+  }
+
+  let totalFindingsCount = 0;
+
+  if (runAnalyzers) {
+    const persistedPages = await store.listPages(auditId);
+    const analyzablePages = persistedPages.filter(
+      (p) => p.crawl_status !== "error" && (p.http_status ?? 200) < 400
+    );
+
+    if (analyzablePages.length > 0) {
+      const pageIdByUrl = new Map<string, string>();
+      const screenshotByUrl = new Map<string, string | null>();
+      const analyzedInputs: AnalyzedPageInput[] = analyzablePages.map((row) => {
+        pageIdByUrl.set(row.url, row.id);
+        screenshotByUrl.set(row.url, row.screenshot_path ?? null);
+
+        const rawHtml =
+          row.raw_html ??
+          `<!doctype html><html lang="${row.language ?? ""}"><head><title>${row.title ?? ""}</title></head><body><main>${row.visible_text ?? ""}</main></body></html>`;
+
+        const extracted = extractPageData({
+          url: row.url,
+          finalUrl: row.final_url || row.url,
+          httpStatus: row.http_status ?? 200,
+          redirectChain: Array.isArray(row.redirect_chain)
+            ? (row.redirect_chain as AnalyzedPageInput["redirectChain"])
+            : [],
+          headers: row.response_headers ?? {},
+          html: rawHtml,
+          renderMode: row.render_mode ?? "static",
+          loadMs: row.load_ms ?? 0,
+          byteSize: row.byte_size ?? Buffer.byteLength(rawHtml, "utf8"),
+        });
+
+        return {
+          auditId,
+          pageId: row.id,
+          url: row.url,
+          finalUrl: row.final_url || row.url,
+          httpStatus: row.http_status ?? 200,
+          headers: row.response_headers ?? {},
+          redirectChain: extracted.redirectChain,
+          html: rawHtml,
+          byteSize: extracted.byteSize,
+          renderMode: row.render_mode ?? "static",
+          screenshotPath: row.screenshot_path ?? null,
+          renderedMetrics:
+            row.rendered_metrics && Array.isArray(row.rendered_metrics.axeViolations)
+              ? row.rendered_metrics
+              : null,
+          extracted,
+        };
+      });
+
+      const sitemapUrlsToCheck = cleanCheckpoint.visited
+        .slice(0, 25)
+        .filter((u) => !cleanCheckpoint.robotsBlocked.includes(u));
+      const sitemapEntries =
+        sitemapUrlsToCheck.length > 0 && cleanCheckpoint.sitemapsProcessed.length > 0
+          ? await probeSitemapEntriesForSeo(sitemapUrlsToCheck, guardOptions, 15)
+          : [];
+
+      const siteContext: AnalyzerSiteContext = {
+        auditId,
+        origin: cleanCheckpoint.origin || safeOriginFromUrl(audit.target_url),
+        pages: analyzedInputs,
+        robotsTxt: robots
+          ? {
+              fetched: robots.fetched,
+              statusCode: robots.statusCode,
+              allowSeed: robots.allowSeed,
+              sitemaps: robots.sitemaps,
+              blockReason: robots.blockReason,
+            }
+          : undefined,
+        sitemapStatus:
+          cleanCheckpoint.sitemapsProcessed.length > 0
+            ? {
+                present: true,
+                entries: sitemapEntries,
+              }
+            : { present: false, entries: [] },
+        guardOptions,
+      };
+
+      const suiteResult = await runAllPhase4Analyzers(siteContext, {
+        onCategoryComplete: async (summary, categoryFindings) => {
+          if (categoryFindings.length > 0 && store.upsertFindings) {
+            await store.upsertFindings(
+              auditId,
+              categoryFindings.map((f) => ({
+                ...f,
+                pageId: f.pageId ?? pageIdByUrl.get(f.pageUrl) ?? null,
+                screenshotPath:
+                  f.screenshotPath ?? screenshotByUrl.get(f.pageUrl) ?? null,
+                userId: audit.user_id,
+                guestTokenHash: audit.guest_token_hash,
+              }))
+            );
+          }
+
+          if (summary.category !== "security" && store.upsertScores) {
+            await store.upsertScores(auditId, audit.user_id, [summary]);
+          }
+
+          totalFindingsCount += categoryFindings.length;
+          await store.appendLog({
+            audit_id: auditId,
+            user_id: audit.user_id,
+            guest_token_hash: audit.guest_token_hash,
+            level: summary.criticalCount > 0 ? "warn" : "info",
+            stage: "analyzing",
+            message:
+              summary.status === "not_measured"
+                ? `[${summary.category}] NOT MEASURED: ${summary.notMeasuredReason}`
+                : summary.category === "security"
+                  ? `[security] Passive header hygiene: ${summary.totalFindings} unscored informational note(s).`
+                  : `[${summary.category}] ${summary.totalFindings} finding(s) (${summary.criticalCount} critical, ${summary.highCount} high, ${summary.mediumCount} medium).`,
+            metadata: {
+              category: summary.category,
+              status: summary.status,
+              counts: summary,
+            },
+          });
+        },
+      });
+
+      await store.updateLinkProbes?.(auditId, suiteResult.linkProbes);
+      await store.updateImageProbes?.(auditId, suiteResult.imageProbes);
+
+      // Update per-page crawl_status based on scored findings so PageField reflects critical/warnings accurately
+      if (store.updatePageCrawlStatus) {
+        const pageSeverities = new Map<string, Set<string>>();
+        for (const f of suiteResult.findings) {
+          if (!f.isScored) continue;
+          const set = pageSeverities.get(f.pageUrl) ?? new Set<string>();
+          set.add(f.severity);
+          pageSeverities.set(f.pageUrl, set);
+        }
+
+        for (const p of analyzablePages) {
+          const sevs = pageSeverities.get(p.url);
+          let nextCrawlStatus = p.crawl_status;
+          if (sevs?.has("critical")) {
+            nextCrawlStatus = "critical";
+          } else if (sevs?.has("high") || sevs?.has("medium")) {
+            nextCrawlStatus = "warnings";
+          } else {
+            nextCrawlStatus = "passed";
+          }
+          if (nextCrawlStatus !== p.crawl_status) {
+            await store.updatePageCrawlStatus(auditId, p.id, nextCrawlStatus);
+          }
+        }
+      }
+    }
   }
 
   const counts = await store.getPageCounts(auditId);
@@ -189,11 +368,11 @@ async function finalizeAnalyzingScoringDone(params: {
       guest_token_hash: audit.guest_token_hash,
       level: "info",
       stage: "scoring",
-      message: `Analysis complete (${counts.passed} passed, ${counts.warnings} warnings, ${counts.error} error, ${pagesBlocked} blocked). Computing final run status.`,
+      message: `Analysis complete (${totalFindingsCount} finding(s); ${counts.passed} passed, ${counts.warnings} warnings, ${counts.error} critical/error pages, ${pagesBlocked} blocked).`,
     });
   }
 
-  const succeededPages = counts.passed + counts.warnings;
+  const succeededPages = counts.passed + counts.warnings + (counts.critical ?? 0);
   let finalStatus: AuditStatus = "done";
   let blockedReason: string | null = audit.blocked_reason ?? null;
 
@@ -262,6 +441,8 @@ export async function runCrawlStep(
     limits: limitOverrides,
     useVercelSandbox,
     retryBaseDelayMs = 1_000,
+    collectRenderedTelemetry = false,
+    runAnalyzers = typeof store.upsertFindings === "function",
   } = options;
 
   const existingAudit = await store.getAudit(auditId);
@@ -457,6 +638,8 @@ export async function runCrawlStep(
         checkpoint,
         pagesBlocked,
         pagesProcessedInBatch,
+        runAnalyzers,
+        guardOptions,
       });
       leaseHeld = false;
       return res;
@@ -854,6 +1037,9 @@ export async function runCrawlStep(
       });
 
       const jsAssessment = assessJsDependency(fetchRes.body);
+      let renderedMetrics: RenderedPageTelemetry | null = null;
+      let rawHtml = fetchRes.body;
+
       if (jsAssessment.needsBrowserRender && fetchRes.status < 400) {
         await store.appendLog({
           audit_id: auditId,
@@ -870,9 +1056,12 @@ export async function runCrawlStep(
           timeoutMs: effectiveLimits.requestTimeoutMs,
           guardOptions,
           useVercelSandbox,
+          collectTelemetry: collectRenderedTelemetry,
         });
 
         if (browserRes.ok) {
+          rawHtml = browserRes.html;
+          renderedMetrics = browserRes.telemetry ?? null;
           extracted = extractPageData({
             url: nextEntry.canonicalUrl,
             finalUrl: browserRes.finalUrl,
@@ -920,6 +1109,19 @@ export async function runCrawlStep(
           });
         }
       } else {
+        if (collectRenderedTelemetry && fetchRes.status < 400) {
+          const telemetryRes = await renderPageInSandbox({
+            url: fetchRes.finalUrl,
+            timeoutMs: effectiveLimits.requestTimeoutMs,
+            guardOptions,
+            useVercelSandbox,
+            collectTelemetry: true,
+          });
+          if (telemetryRes.ok && telemetryRes.telemetry) {
+            renderedMetrics = telemetryRes.telemetry;
+          }
+        }
+
         await store.appendLog({
           audit_id: auditId,
           user_id: audit.user_id,
@@ -936,13 +1138,24 @@ export async function runCrawlStep(
         });
       }
 
-      // Idempotent page + links + images persistence
+      // Idempotent page + links + images + screenshot persistence
       const { id: pageId } = await store.upsertPage({
         auditId,
         userId: audit.user_id,
         depth: nextEntry.depth,
         page: extracted,
+        rawHtml,
+        renderedMetrics,
       });
+      if (renderedMetrics?.screenshotPngBase64 && store.uploadScreenshot) {
+        await store.uploadScreenshot({
+          auditId,
+          userId: audit.user_id,
+          guestTokenHash: audit.guest_token_hash,
+          pageId,
+          pngBase64: renderedMetrics.screenshotPngBase64,
+        });
+      }
       await store.upsertLinks(auditId, pageId, audit.user_id, extracted.links);
       await store.upsertImages(auditId, pageId, audit.user_id, extracted.images);
 
@@ -1020,6 +1233,9 @@ export async function runCrawlStep(
       checkpoint,
       pagesBlocked,
       pagesProcessedInBatch,
+      runAnalyzers,
+      guardOptions,
+      robots,
     });
     leaseHeld = false;
     return finalResult;

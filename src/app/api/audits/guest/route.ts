@@ -270,6 +270,8 @@ export async function POST(request: NextRequest) {
           auditId: auditRow.id,
           workerId: `guest-init-${crypto.randomUUID().slice(0, 8)}`,
           batchSize: 3,
+          collectRenderedTelemetry: true,
+          runAnalyzers: true,
           limits: {
             maxPages: GUEST_PAGE_LIMIT,
             maxDepth: 5,

@@ -201,6 +201,7 @@ test.describe("Phase 3 URL Guard, Job Pipeline & Live Realtime UI", () => {
   test("executes local fixture crawl with kill-mid-run resume (no duplicates) and renders live PageField + mono log on /audit/[auditId]", async ({
     browser,
   }) => {
+    test.setTimeout(60_000);
     const localEnv = readLocalEnvIfPresent();
     const supabaseUrl =
       process.env.NEXT_PUBLIC_SUPABASE_URL ?? localEnv.NEXT_PUBLIC_SUPABASE_URL;

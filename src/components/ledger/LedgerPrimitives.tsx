@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { MicrocopyNotice } from "@/lib/microcopy";
-import type { FindingSeverity } from "@/types/inspection";
+import type { ExtendedFindingSeverity } from "@/types/inspection";
 
 export function LedgerWordmark({ compact = false }: { compact?: boolean }) {
   return (
@@ -84,7 +84,7 @@ export function LedgerButton({
 }
 
 const SEVERITY_META: Record<
-  FindingSeverity,
+  ExtendedFindingSeverity,
   { shape: string; label: string; classes: string }
 > = {
   critical: {
@@ -107,9 +107,14 @@ const SEVERITY_META: Record<
     label: "LOW",
     classes: "border-[var(--rule)] text-[var(--ink-muted)]",
   },
+  info: {
+    shape: "i",
+    label: "INFO",
+    classes: "border-[var(--rule)] text-[var(--ink-muted)]",
+  },
 };
 
-export function SeverityMark({ severity }: { severity: FindingSeverity }) {
+export function SeverityMark({ severity }: { severity: ExtendedFindingSeverity }) {
   const meta = SEVERITY_META[severity];
   return (
     <span

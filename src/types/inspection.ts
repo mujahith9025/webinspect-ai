@@ -1,7 +1,20 @@
 export type InspectionCategory =
   "seo" | "performance" | "accessibility" | "links" | "images" | "content";
 
+export type FindingCategory = InspectionCategory | "security";
+
 export type FindingSeverity = "critical" | "high" | "medium" | "low";
+
+export type ExtendedFindingSeverity = FindingSeverity | "info";
+
+export interface HighlightRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  viewportWidth: number;
+  viewportHeight: number;
+}
 
 export type FindingConfidence = "high" | "medium" | "low";
 
@@ -81,13 +94,21 @@ export const SITE_CORE_LAYERS: readonly CategoryWeightSpec[] = [
 
 export interface Finding {
   ruleId: string;
-  category: InspectionCategory;
-  severity: FindingSeverity;
+  category: FindingCategory;
+  severity: ExtendedFindingSeverity;
   confidence: FindingConfidence;
   effort: FindingEffort;
+  isScored?: boolean;
   pageUrl: string;
   selector: string;
   snippet: string;
+  highlightToken?: string | null;
+  screenshotPath?: string | null;
+  screenshotUrl?: string | null;
+  highlightRect?: HighlightRect | null;
+  sourcePages?: string[];
+  automatedCheck?: boolean;
+  manualReviewRequired?: string[];
   evidence: string;
   whyItMatters: string;
   howToFix: string;

@@ -1,4 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CategoryAnalysisSummary } from "@/analyzers/index";
+import type {
+  AnalyzerFindingDraft,
+  ImageProbeResult,
+  LinkProbeResult,
+  RenderedPageTelemetry,
+} from "@/analyzers/types";
 import type {
   AuditJobRow,
   AuditLogLevel,
@@ -10,6 +17,11 @@ import type {
   ExtractionLink,
   FrontierCheckpoint,
 } from "@/features/crawler/types";
+import type {
+  ExtendedFindingSeverity,
+  FindingCategory,
+  HighlightRect,
+} from "@/types/inspection";
 
 export const ACTIVE_JOB_STATUSES: readonly AuditStatus[] = [
   "queued",
@@ -124,8 +136,64 @@ export interface PersistedPageRow {
   byte_size: number | null;
   error_reason: string | null;
   screenshot_path: string | null;
+  raw_html?: string | null;
+  rendered_metrics?: RenderedPageTelemetry | null;
   measured_at: string | null;
   created_at: string;
+}
+
+export interface PersistedFindingRow {
+  id: string;
+  audit_id: string;
+  page_id: string | null;
+  user_id: string | null;
+  guest_token_hash?: string | null;
+  rule_id: string;
+  category: FindingCategory;
+  severity: ExtendedFindingSeverity;
+  confidence: "high" | "medium" | "low";
+  effort: "quick" | "moderate" | "substantial";
+  measurement_status: "measured" | "not_measured";
+  is_scored: boolean;
+  page_url: string;
+  selector: string;
+  snippet: string;
+  highlight_token: string | null;
+  screenshot_path: string | null;
+  highlight_rect: HighlightRect | null;
+  source_pages: string[];
+  finding_fingerprint: string | null;
+  evidence: string;
+  why_it_matters: string;
+  how_to_fix: string;
+  code_patch: {
+    language: "html" | "tsx" | "css" | "http" | "json";
+    before: string;
+    after: string;
+  } | null;
+  created_at: string;
+}
+
+export interface PersistedScoreRow {
+  id: string;
+  audit_id: string;
+  user_id: string | null;
+  category: "seo" | "performance" | "accessibility" | "links" | "images" | "content";
+  weight: number;
+  status: "measured" | "not_measured";
+  score: number | null;
+  not_measured_reason: string | null;
+  critical_count: number;
+  high_count: number;
+  medium_count: number;
+  low_count: number;
+  created_at: string;
+}
+
+export interface UpsertFindingInput extends AnalyzerFindingDraft {
+  findingFingerprint: string;
+  userId: string | null;
+  guestTokenHash: string | null;
 }
 
 export interface PersistedLinkRow {
@@ -165,6 +233,9 @@ export interface UpsertPageInput {
   page: ExtractedPageData;
   crawlStatus?: PersistedPageRow["crawl_status"];
   errorReason?: string | null;
+  rawHtml?: string | null;
+  renderedMetrics?: RenderedPageTelemetry | null;
+  screenshotPath?: string | null;
 }
 
 export interface UpsertFailedPageInput {
@@ -192,6 +263,7 @@ export interface PageStatusCounts {
   total: number;
   passed: number;
   warnings: number;
+  critical?: number;
   error: number;
 }
 
@@ -271,6 +343,37 @@ export interface AuditPersistenceStore {
     auditId: string,
     seedCheckpoint: FrontierCheckpoint
   ): Promise<{ audit: AuditRecord | null; job: AuditJobRow | null }>;
+  upsertFindings?(
+    auditId: string,
+    findings: UpsertFindingInput[]
+  ): Promise<PersistedFindingRow[]>;
+  upsertScores?(
+    auditId: string,
+    userId: string | null,
+    summaries: CategoryAnalysisSummary[]
+  ): Promise<PersistedScoreRow[]>;
+  listFindings?(auditId: string): Promise<PersistedFindingRow[]>;
+  listScores?(auditId: string): Promise<PersistedScoreRow[]>;
+  uploadScreenshot?(params: {
+    auditId: string;
+    userId: string | null;
+    guestTokenHash: string | null;
+    pageId: string;
+    pngBase64: string;
+  }): Promise<string | null>;
+  updatePageCrawlStatus?(
+    auditId: string,
+    pageId: string,
+    crawlStatus: PersistedPageRow["crawl_status"]
+  ): Promise<void>;
+  updateLinkProbes?(
+    auditId: string,
+    probes: Map<string, LinkProbeResult>
+  ): Promise<void>;
+  updateImageProbes?(
+    auditId: string,
+    probes: Map<string, ImageProbeResult>
+  ): Promise<void>;
 }
 
 export function buildEmptyCheckpoint(seedUrl: string): FrontierCheckpoint {
@@ -662,11 +765,33 @@ export function createSupabaseAuditStore(
     },
 
     async upsertPage(input) {
-      const { auditId, userId, depth, page, crawlStatus, errorReason } = input;
+      const {
+        auditId,
+        userId,
+        depth,
+        page,
+        crawlStatus,
+        errorReason,
+        rawHtml,
+        renderedMetrics,
+        screenshotPath,
+      } = input;
       const status = crawlStatus ?? mapExtractedPageToCrawlStatus(page);
       const nowIso = new Date().toISOString();
+      const boundedHtml =
+        typeof rawHtml === "string" && rawHtml.length > 512 * 1024
+          ? rawHtml.slice(0, 512 * 1024)
+          : (rawHtml ?? null);
 
-      const row = {
+      // Strip screenshot binary from JSONB metrics if already stored separately in bucket
+      const persistedMetrics = renderedMetrics
+        ? {
+            ...renderedMetrics,
+            screenshotPngBase64: undefined,
+          }
+        : undefined;
+
+      const row: Record<string, unknown> = {
         audit_id: auditId,
         user_id: userId,
         url: page.url,
@@ -693,8 +818,15 @@ export function createSupabaseAuditStore(
         viewport: page.viewport,
         byte_size: page.byteSize,
         error_reason: errorReason ?? null,
+        raw_html: boundedHtml,
         measured_at: nowIso,
       };
+      if (persistedMetrics !== undefined) {
+        row.rendered_metrics = persistedMetrics;
+      }
+      if (screenshotPath !== undefined) {
+        row.screenshot_path = screenshotPath;
+      }
 
       const { data, error } = await adminClient
         .from("pages")
@@ -806,24 +938,25 @@ export function createSupabaseAuditStore(
         .eq("audit_id", auditId);
 
       if (error || !data) {
-        return { total: 0, passed: 0, warnings: 0, error: 0 };
+        return { total: 0, passed: 0, warnings: 0, critical: 0, error: 0 };
       }
 
       let passed = 0;
       let warnings = 0;
+      let critical = 0;
       let errCount = 0;
       for (const row of data as Array<{ crawl_status: string }>) {
         if (row.crawl_status === "passed") passed += 1;
         else if (row.crawl_status === "warnings") warnings += 1;
-        else if (row.crawl_status === "error" || row.crawl_status === "critical") {
-          errCount += 1;
-        }
+        else if (row.crawl_status === "critical") critical += 1;
+        else if (row.crawl_status === "error") errCount += 1;
       }
 
       return {
         total: data.length,
         passed,
         warnings,
+        critical,
         error: errCount,
       };
     },
@@ -958,6 +1091,202 @@ export function createSupabaseAuditStore(
       });
 
       return { audit: updatedAudit, job: updatedJob };
+    },
+
+    async upsertFindings(auditId, findings) {
+      if (findings.length === 0) return [];
+      const deduped = new Map<string, Record<string, unknown>>();
+      for (const f of findings) {
+        const snippet =
+          f.snippet.length > 500 ? `${f.snippet.slice(0, 497)}...` : f.snippet;
+        deduped.set(f.findingFingerprint, {
+          audit_id: auditId,
+          page_id: f.pageId,
+          user_id: f.userId,
+          guest_token_hash: f.guestTokenHash,
+          rule_id: f.ruleId,
+          category: f.category,
+          severity: f.severity,
+          confidence: f.confidence,
+          effort: f.effort,
+          measurement_status: f.measurementStatus,
+          is_scored: f.isScored,
+          page_url: f.pageUrl,
+          selector: f.selector,
+          snippet,
+          highlight_token: f.highlightToken ?? null,
+          screenshot_path: f.screenshotPath ?? null,
+          highlight_rect: f.highlightRect ?? null,
+          source_pages: f.sourcePages ?? [],
+          finding_fingerprint: f.findingFingerprint,
+          evidence: f.evidence,
+          why_it_matters: f.whyItMatters,
+          how_to_fix: f.howToFix,
+          code_patch: f.codePatch ?? null,
+        });
+      }
+
+      const rows = Array.from(deduped.values());
+      const { data, error } = await adminClient
+        .from("findings")
+        .upsert(rows, { onConflict: "audit_id,finding_fingerprint" })
+        .select("*");
+
+      if (error || !data) {
+        throw new Error(`Failed to upsert findings: ${error?.message ?? "unknown"}`);
+      }
+
+      const persisted = data as PersistedFindingRow[];
+      await broadcastEvent(auditId, "findings_batch", persisted);
+      return persisted;
+    },
+
+    async upsertScores(auditId, userId, summaries) {
+      const WEIGHT_MAP: Record<
+        "seo" | "performance" | "accessibility" | "links" | "images" | "content",
+        number
+      > = {
+        seo: 25,
+        performance: 25,
+        accessibility: 20,
+        links: 10,
+        images: 10,
+        content: 10,
+      };
+
+      const rows = summaries
+        .filter(
+          (
+            s
+          ): s is CategoryAnalysisSummary & {
+            category: keyof typeof WEIGHT_MAP;
+          } => s.category !== "security" && s.category in WEIGHT_MAP
+        )
+        .map((s) => ({
+          audit_id: auditId,
+          user_id: userId,
+          category: s.category,
+          weight: WEIGHT_MAP[s.category],
+          status: s.status,
+          score: null, // Final weighted scoring arrives in Phase 5
+          not_measured_reason: s.notMeasuredReason ?? null,
+          critical_count: s.criticalCount,
+          high_count: s.highCount,
+          medium_count: s.mediumCount,
+          low_count: s.lowCount + s.infoCount,
+        }));
+
+      if (rows.length === 0) return [];
+
+      const { data, error } = await adminClient
+        .from("scores")
+        .upsert(rows, { onConflict: "audit_id,category" })
+        .select("*");
+
+      if (error || !data) {
+        throw new Error(`Failed to upsert scores: ${error?.message ?? "unknown"}`);
+      }
+
+      const persisted = data as PersistedScoreRow[];
+      await broadcastEvent(auditId, "analyzer_progress", persisted);
+      return persisted;
+    },
+
+    async listFindings(auditId) {
+      const { data, error } = await adminClient
+        .from("findings")
+        .select("*")
+        .eq("audit_id", auditId)
+        .order("created_at", { ascending: true });
+
+      if (error || !data) return [];
+      return data as PersistedFindingRow[];
+    },
+
+    async listScores(auditId) {
+      const { data, error } = await adminClient
+        .from("scores")
+        .select("*")
+        .eq("audit_id", auditId)
+        .order("created_at", { ascending: true });
+
+      if (error || !data) return [];
+      return data as PersistedScoreRow[];
+    },
+
+    async uploadScreenshot({ auditId, userId, guestTokenHash, pageId, pngBase64 }) {
+      if (!pngBase64 || typeof adminClient.storage?.from !== "function") {
+        return null;
+      }
+      const ownerPrefix = userId ? userId : `guest/${guestTokenHash ?? "anonymous"}`;
+      const objectPath = `${ownerPrefix}/${auditId}/${pageId}.png`;
+      const bytes = Buffer.from(pngBase64, "base64");
+
+      const { error: uploadErr } = await adminClient.storage
+        .from("audit-screenshots")
+        .upload(objectPath, bytes, {
+          contentType: "image/png",
+          upsert: true,
+        });
+
+      if (uploadErr) {
+        return null;
+      }
+
+      await adminClient
+        .from("pages")
+        .update({ screenshot_path: objectPath })
+        .eq("id", pageId)
+        .eq("audit_id", auditId);
+
+      return objectPath;
+    },
+
+    async updatePageCrawlStatus(auditId, pageId, crawlStatus) {
+      const { data } = await adminClient
+        .from("pages")
+        .update({ crawl_status: crawlStatus })
+        .eq("id", pageId)
+        .eq("audit_id", auditId)
+        .select("*")
+        .maybeSingle();
+
+      if (data) {
+        await broadcastEvent(auditId, "page_update", data);
+      }
+    },
+
+    async updateLinkProbes(auditId, probes) {
+      for (const [baseTarget, probe] of probes.entries()) {
+        await adminClient
+          .from("links")
+          .update({
+            http_status: probe.statusCode,
+            status: probe.outcome,
+            redirect_hops: probe.redirectChain,
+            error_reason: probe.errorReason ?? null,
+          })
+          .eq("audit_id", auditId)
+          .or(`target_url.eq.${baseTarget},target_url.like.${baseTarget}#%`);
+      }
+    },
+
+    async updateImageProbes(auditId, probes) {
+      for (const [src, probe] of probes.entries()) {
+        const patch: Record<string, unknown> = {
+          byte_size: probe.byteSize,
+        };
+        if (probe.broken) {
+          patch.status = "broken";
+        } else if (probe.byteSize && probe.byteSize > 200 * 1024) {
+          patch.status = "oversized";
+        }
+        await adminClient
+          .from("images")
+          .update(patch)
+          .eq("audit_id", auditId)
+          .eq("src", src);
+      }
     },
   };
 }

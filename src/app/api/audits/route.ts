@@ -319,6 +319,8 @@ export async function POST(request: NextRequest) {
           auditId: auditRow.id,
           workerId: `after-${crypto.randomUUID()}`,
           batchSize: 5,
+          collectRenderedTelemetry: true,
+          runAnalyzers: true,
         });
       });
     } catch {

@@ -1,3 +1,5 @@
+import { collectPlaywrightPageTelemetry } from "@/analyzers/telemetry";
+import type { RenderedPageTelemetry } from "@/analyzers/types";
 import {
   assertUrlSafeForBrowserSubrequest,
   guardTargetUrl,
@@ -570,6 +572,13 @@ async function renderInLocalPlaywright(
         ? await response.allHeaders().catch(() => response.headers())
         : {};
 
+      let telemetry: RenderedPageTelemetry | null = null;
+      if (options.collectTelemetry) {
+        telemetry = await collectPlaywrightPageTelemetry(page, {
+          includeScreenshot: true,
+        }).catch(() => null);
+      }
+
       return {
         ok: true,
         finalUrl: finalUrl || guardedUrl,
@@ -580,6 +589,7 @@ async function renderInLocalPlaywright(
         blockedSubrequests,
         renderMode: "browser",
         loadMs: Date.now() - startedAt,
+        telemetry,
       };
     } catch (err) {
       if (blockedMainNavigation !== null) {

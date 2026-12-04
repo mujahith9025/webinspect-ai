@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  /* Paper (Light) palette */
   --paper: #f4f3ee;
   --paper-elevated: #eceae2;
   --ink: #16181a;
@@ -8,10 +9,33 @@
   --rule: #d8d5cb;
   --signal: #b92f18;
   --signal-ink: #f4f3ee;
+
+  /* 4px spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Type scale */
+  --text-score: clamp(2.25rem, 4vw, 3.25rem);
+  --text-h1: clamp(1.5rem, 2.5vw, 2.25rem);
+  --text-h2: 1.25rem;
+  --text-body: 0.9375rem;
+  --text-mono: 0.8125rem;
+  --text-micro: 0.75rem;
+
+  /* Geometry & motion */
   --radius-ledger: 2px;
   --motion-fast: 140ms;
   --motion-base: 200ms;
   --ease-ledger: cubic-bezier(0.2, 0.8, 0.2, 1);
+
   color-scheme: light;
 }
 
@@ -48,6 +72,12 @@ body {
     color var(--motion-base) var(--ease-ledger);
 }
 
+@layer base {
+  button {
+    color: inherit;
+  }
+}
+
 .font-mono-ledger {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -57,10 +87,6 @@ body {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
-}
-
-.ledger-rule {
-  border-color: var(--rule);
 }
 
 .ledger-btn {
@@ -76,7 +102,7 @@ body {
   transform: translateY(1px);
 }
 
-/* Signature hatching patterns (never rely on colour alone) */
+/* Pattern fills (status is never conveyed by colour alone) */
 .hatch-unmeasured {
   background-image: repeating-linear-gradient(
     -45deg,
@@ -125,6 +151,24 @@ body {
     );
 }
 
+.page-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 20px);
+  gap: 6px;
+  contain: layout style;
+}
+
+.page-field-cell {
+  width: 20px;
+  height: 20px;
+  contain: layout style paint;
+  transition: transform var(--motion-fast) var(--ease-ledger);
+}
+
+.finding-row-contain {
+  contain: layout style;
+}
+
 /* Keyboard-first visible focus */
 :focus-visible {
   outline: 2px solid var(--signal);
@@ -158,5 +202,15 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #16181a !important;
   }
 }

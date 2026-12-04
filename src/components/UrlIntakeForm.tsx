@@ -1,86 +1,35 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { ErrorState, LedgerButton } from "@/components/ledger/LedgerPrimitives";
+import {
+  validatePublicUrlInput,
+  type MicrocopyNotice,
+} from "@/lib/microcopy";
 
-interface ValidationNotice {
-  kind: "error" | "ready";
+interface IntakeState {
+  status: "idle" | "error" | "ready";
   normalizedUrl?: string;
-  message: string;
+  notice?: MicrocopyNotice;
 }
 
-function validateTargetUrl(raw: string): ValidationNotice {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return {
-      kind: "error",
-      message: "Enter a target http:// or https:// URL to validate.",
-    };
-  }
-
-  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
-
-  try {
-    const parsed = new URL(withScheme);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return {
-        kind: "error",
-        message: "Only http:// and https:// web URLs can be inspected.",
-      };
-    }
-    if (!parsed.hostname || !parsed.hostname.includes(".")) {
-      return {
-        kind: "error",
-        message: "Enter a valid public domain name (e.g. https://example.com).",
-      };
-    }
-
-    return {
-      kind: "ready",
-      normalizedUrl: parsed.toString(),
-      message:
-        "URL syntax verified. Safe crawl execution and deterministic rules engine are scheduled for Phase 1; no mock findings are generated.",
-    };
-  } catch {
-    return {
-      kind: "error",
-      message: "Malformed URL. Check the host name and try again.",
-    };
-  }
-}
-
-export function UrlIntakeForm() {
+export function UrlIntakeForm({ compact = false }: { compact?: boolean }) {
   const [urlValue, setUrlValue] = useState("");
-  const [notice, setNotice] = useState<ValidationNotice | null>(null);
+  const [state, setState] = useState<IntakeState>({ status: "idle" });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(validateTargetUrl(urlValue));
+    const result = validatePublicUrlInput(urlValue);
+    if (!result.ok) {
+      setState({ status: "error", notice: result.notice });
+      return;
+    }
+    setState({ status: "ready", normalizedUrl: result.normalizedUrl });
   }
 
   return (
-    <section
-      aria-labelledby="intake-heading"
-      className="border-t border-b py-6"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">
-        <div>
-          <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-            01 // TARGET INTAKE
-          </p>
-          <h2
-            id="intake-heading"
-            className="mt-1 text-xl font-semibold tracking-tight"
-          >
-            Inspect a Website URL
-          </h2>
-        </div>
-        <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">
-          PHASE 0 // LEDGER SHELL
-        </span>
-      </div>
-
+    <div className="space-y-4">
       <form
         onSubmit={handleSubmit}
         noValidate
@@ -105,43 +54,50 @@ export function UrlIntakeForm() {
             aria-describedby="target-url-help"
             className="w-full min-h-[44px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-3 py-2 font-mono-ledger text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
           />
-          <p
-            id="target-url-help"
-            className="mt-1.5 text-xs text-[var(--ink-muted)]"
-          >
-            Public URL validation runs locally. Crawled HTML is treated strictly
-            as untrusted data.
-          </p>
+          {!compact && (
+            <p
+              id="target-url-help"
+              className="mt-1.5 text-xs text-[var(--ink-muted)]"
+            >
+              Validates scheme and rejects private/local SSRF targets. Crawled
+              content is treated strictly as untrusted data.
+            </p>
+          )}
         </div>
 
         <div className="sm:col-span-3 sm:self-start sm:pt-[22px]">
-          <button
-            type="submit"
-            className="ledger-btn w-full min-h-[44px] px-4 py-2.5 text-sm font-semibold tracking-tight bg-[var(--signal)] text-[var(--signal-ink)] border border-[var(--signal)] hover:opacity-90"
-          >
+          <LedgerButton type="submit" variant="primary" className="w-full">
             Validate Target
-          </button>
+          </LedgerButton>
         </div>
       </form>
 
-      {notice && (
+      {state.status === "error" && state.notice && (
+        <ErrorState notice={state.notice} />
+      )}
+
+      {state.status === "ready" && state.normalizedUrl && (
         <div
           role="status"
           aria-live="polite"
-          className={`mt-4 border-l-2 pl-3 py-1 text-sm ${
-            notice.kind === "error"
-              ? "border-[var(--signal)] text-[var(--signal)]"
-              : "border-[var(--ink)] text-[var(--ink)]"
-          }`}
+          className="border-l-2 border-[var(--ink)] bg-[var(--paper-elevated)] p-3.5 rounded-[2px] space-y-1.5"
         >
-          {notice.normalizedUrl && (
-            <p className="font-mono-ledger text-xs mb-1">
-              TARGET: {notice.normalizedUrl}
-            </p>
-          )}
-          <p>{notice.message}</p>
+          <p className="font-mono-ledger text-xs">
+            TARGET: {state.normalizedUrl}
+          </p>
+          <p className="text-sm">
+            URL syntax and public-host policy verified. Live crawling executes in
+            Phase 2; review the clearly labelled SAMPLE report below or inspect{" "}
+            <Link
+              href="/audit"
+              className="underline underline-offset-4 font-medium hover:text-[var(--signal)]"
+            >
+              Live Audit UI states
+            </Link>
+            .
+          </p>
         </div>
       )}
-    </section>
+    </div>
   );
 }

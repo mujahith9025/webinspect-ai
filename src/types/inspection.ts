@@ -35,6 +35,7 @@ export interface CategoryWeightSpec {
   category: InspectionCategory;
   code: string;
   label: string;
+  shortLabel: string;
   weight: number;
   description: string;
 }
@@ -44,43 +45,55 @@ export const SITE_CORE_LAYERS: readonly CategoryWeightSpec[] = [
     category: "seo",
     code: "01",
     label: "SEO & Indexability",
-    weight: 20,
-    description: "Titles, meta descriptions, canonicals, headings, structured markup, robots.",
+    shortLabel: "SEO",
+    weight: 25,
+    description:
+      "Titles, meta descriptions, canonicals, headings, structured markup, robots.",
   },
   {
     category: "performance",
     code: "02",
     label: "Performance & Vitals",
-    weight: 20,
-    description: "PageSpeed Insights telemetry, asset payload, blocking scripts, caching.",
+    shortLabel: "PERF",
+    weight: 25,
+    description:
+      "PageSpeed Insights telemetry, asset payload, blocking scripts, caching.",
   },
   {
     category: "accessibility",
     code: "03",
     label: "Accessibility (WCAG 2.2 AA)",
+    shortLabel: "A11Y",
     weight: 20,
-    description: "axe-core violations, landmarks, labels, contrast, keyboard focus order.",
+    description:
+      "axe-core violations, landmarks, labels, contrast, keyboard focus order.",
   },
   {
     category: "links",
     code: "04",
     label: "Link Integrity",
-    weight: 15,
-    description: "Internal and outbound HTTP status, redirect chains, anchor clarity.",
+    shortLabel: "LINKS",
+    weight: 10,
+    description:
+      "Internal and outbound HTTP status, redirect chains, anchor clarity.",
   },
   {
     category: "images",
     code: "05",
     label: "Media & Alt Coverage",
+    shortLabel: "IMG",
     weight: 10,
-    description: "Alt attributes, intrinsic dimensions, broken assets, format efficiency.",
+    description:
+      "Alt attributes, intrinsic dimensions, broken assets, format efficiency.",
   },
   {
     category: "content",
     code: "06",
     label: "Content & Structure",
-    weight: 15,
-    description: "Heading hierarchy, semantic density, duplicate copy, language tags.",
+    shortLabel: "CONT",
+    weight: 10,
+    description:
+      "Heading hierarchy, semantic density, duplicate copy, language tags.",
   },
 ] as const;
 
@@ -96,6 +109,11 @@ export interface Finding {
   evidence: string;
   whyItMatters: string;
   howToFix: string;
+  codePatch?: {
+    language: "html" | "tsx" | "css" | "http" | "json";
+    before: string;
+    after: string;
+  };
 }
 
 export interface CategoryScore {
@@ -124,6 +142,7 @@ export interface InspectionRunSummary {
   status: InspectionRunStatus;
   overallStatus: CheckMeasurementStatus;
   overallScore: number | null;
+  isSample?: boolean;
   categories: CategoryScore[];
   pages: CrawledPageSummary[];
   findings: Finding[];
@@ -142,7 +161,7 @@ export interface ServiceReadinessItem {
 
 export interface SystemHealthSnapshot {
   service: "webinspect-ai";
-  phase: "phase-0-foundation";
+  phase: "phase-0-foundation" | "phase-1-design-system";
   runtime: "nodejs";
   checkedAt: string;
   readiness: ServiceReadinessItem[];

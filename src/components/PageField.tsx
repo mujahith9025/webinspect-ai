@@ -1,7 +1,13 @@
+"use client";
+
+import { memo } from "react";
 import type { CrawledPageSummary, PageCrawlStatus } from "@/types/inspection";
 
 interface PageFieldProps {
   pages: CrawledPageSummary[];
+  selectedPath?: string | null;
+  onSelectPath?: (path: string | null) => void;
+  title?: string;
 }
 
 const STATUS_PATTERN_CLASS: Record<PageCrawlStatus, string> = {
@@ -23,26 +29,91 @@ const LEGEND_ITEMS: readonly {
   { status: "critical", label: "Critical (cross-hatch)" },
   { status: "not_measured", label: "Not measured (ruled)" },
   { status: "queued", label: "Queued (dashed)" },
+  { status: "error", label: "HTTP error (solid signal)" },
 ];
 
-export function PageField({ pages }: PageFieldProps) {
+const PageSquare = memo(function PageSquare({
+  page,
+  selected,
+  interactive,
+  onSelect,
+}: {
+  page: CrawledPageSummary;
+  selected: boolean;
+  interactive: boolean;
+  onSelect: (path: string) => void;
+}) {
+  const statusLabel = `${page.path}: ${page.status}${
+    page.httpStatus ? ` (HTTP ${page.httpStatus})` : ""
+  }`;
+
+  if (!interactive) {
+    return (
+      <div
+        title={statusLabel}
+        aria-label={statusLabel}
+        className={`page-field-cell rounded-[1px] ${STATUS_PATTERN_CLASS[page.status]}`}
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(page.path)}
+      aria-pressed={selected}
+      aria-label={`Filter findings by ${statusLabel}`}
+      title={statusLabel}
+      className={`page-field-cell rounded-[1px] ${STATUS_PATTERN_CLASS[page.status]} ${
+        selected ? "ring-2 ring-[var(--signal)] ring-offset-1" : ""
+      }`}
+    />
+  );
+});
+
+export function PageField({
+  pages,
+  selectedPath = null,
+  onSelectPath,
+  title = "Crawled Route Matrix",
+}: PageFieldProps) {
+  const visiblePages = pages.slice(0, 500);
+  const interactive = Boolean(onSelectPath);
+
+  function handleSelect(path: string) {
+    if (!onSelectPath) return;
+    onSelectPath(selectedPath === path ? null : path);
+  }
+
   return (
     <section aria-labelledby="page-field-heading" className="border-t pt-6">
       <div className="flex flex-wrap items-baseline justify-between gap-4 pb-4 border-b">
         <div>
           <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-            03 // PAGE FIELD
+            03 // PAGE FIELD (1–500 SQUARES)
           </p>
           <h2
             id="page-field-heading"
             className="mt-1 text-xl font-semibold tracking-tight"
           >
-            Crawled Route Matrix
+            {title}
           </h2>
         </div>
-        <p className="font-mono-ledger text-xs text-[var(--ink-muted)]">
-          {pages.length} {pages.length === 1 ? "page" : "pages"} recorded
-        </p>
+        <div className="flex items-center gap-3 font-mono-ledger text-xs text-[var(--ink-muted)]">
+          <span>
+            {visiblePages.length} {visiblePages.length === 1 ? "page" : "pages"}{" "}
+            recorded
+          </span>
+          {selectedPath && onSelectPath && (
+            <button
+              type="button"
+              onClick={() => onSelectPath(null)}
+              className="border border-[var(--signal)] text-[var(--signal)] px-2 py-1 rounded-[2px] uppercase text-[11px]"
+            >
+              Clear {selectedPath}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Non-colour-only geometric pattern legend */}
@@ -61,7 +132,7 @@ export function PageField({ pages }: PageFieldProps) {
         ))}
       </ul>
 
-      {pages.length === 0 ? (
+      {visiblePages.length === 0 ? (
         <div className="mt-4 border rounded-[2px] p-5 bg-[var(--paper-elevated)]">
           <p className="font-mono-ledger text-xs uppercase tracking-wider text-[var(--ink)]">
             No crawl executed yet — 0 squares populated
@@ -73,19 +144,27 @@ export function PageField({ pages }: PageFieldProps) {
           </p>
         </div>
       ) : (
-        <div
-          role="grid"
-          aria-label="Crawled page status squares"
-          className="mt-4 flex flex-wrap gap-1.5"
-        >
-          {pages.map((page) => (
-            <div
-              key={page.url}
-              title={`${page.path} — ${page.status}`}
-              aria-label={`${page.path}: ${page.status}`}
-              className={`h-5 w-5 rounded-[1px] ${STATUS_PATTERN_CLASS[page.status]}`}
-            />
-          ))}
+        <div className="mt-4 space-y-2">
+          <div
+            role="group"
+            aria-label="Crawled page status squares"
+            className="page-field-grid"
+          >
+            {visiblePages.map((page) => (
+              <PageSquare
+                key={page.url}
+                page={page}
+                selected={selectedPath === page.path}
+                interactive={interactive}
+                onSelect={handleSelect}
+              />
+            ))}
+          </div>
+          {interactive && (
+            <p className="font-mono-ledger text-[11px] text-[var(--ink-muted)]">
+              Click or activate any square to filter findings to that route.
+            </p>
+          )}
         </div>
       )}
     </section>

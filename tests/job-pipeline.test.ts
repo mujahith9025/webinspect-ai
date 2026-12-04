@@ -20,10 +20,7 @@ import {
   type PersistedLinkRow,
   type PersistedPageRow,
 } from "@/features/crawler/jobs";
-import {
-  runCrawlStep,
-  runCrawlToCompletion,
-} from "@/features/crawler/runner";
+import { runCrawlStep, runCrawlToCompletion } from "@/features/crawler/runner";
 import type {
   AuditJobRow,
   AuditLogRecord,
@@ -156,13 +153,9 @@ class InMemoryAuditStore implements AuditPersistenceStore {
     }
 
     const nowMs = Date.now();
-    const leaseExpired =
-      !job.lease_until || Date.parse(job.lease_until) < nowMs;
-    const retryReady =
-      !job.next_retry_at || Date.parse(job.next_retry_at) <= nowMs;
-    const isActive = (ACTIVE_JOB_STATUSES as readonly string[]).includes(
-      job.status
-    );
+    const leaseExpired = !job.lease_until || Date.parse(job.lease_until) < nowMs;
+    const retryReady = !job.next_retry_at || Date.parse(job.next_retry_at) <= nowMs;
+    const isActive = (ACTIVE_JOB_STATUSES as readonly string[]).includes(job.status);
 
     if (
       !isActive ||
@@ -280,9 +273,7 @@ class InMemoryAuditStore implements AuditPersistenceStore {
     const updated: AuditJobRow = {
       ...job,
       ...patch,
-      checkpoint: patch.checkpoint
-        ? structuredClone(patch.checkpoint)
-        : job.checkpoint,
+      checkpoint: patch.checkpoint ? structuredClone(patch.checkpoint) : job.checkpoint,
       updated_at: new Date().toISOString(),
     };
     this.jobs.set(auditId, updated);
@@ -303,8 +294,7 @@ class InMemoryAuditStore implements AuditPersistenceStore {
       path: input.page.path || "/",
       depth: input.depth,
       http_status: input.page.httpStatus,
-      crawl_status:
-        input.crawlStatus ?? mapExtractedPageToCrawlStatus(input.page),
+      crawl_status: input.crawlStatus ?? mapExtractedPageToCrawlStatus(input.page),
       render_mode: input.page.renderMode,
       title: input.page.title,
       load_ms: input.page.loadMs,
@@ -426,9 +416,7 @@ class InMemoryAuditStore implements AuditPersistenceStore {
   }
 
   async getPageCounts(auditId: string) {
-    const all = Array.from(this.pages.values()).filter(
-      (p) => p.audit_id === auditId
-    );
+    const all = Array.from(this.pages.values()).filter((p) => p.audit_id === auditId);
     let passed = 0;
     let warnings = 0;
     let error = 0;
@@ -465,8 +453,7 @@ class InMemoryAuditStore implements AuditPersistenceStore {
 
     const nowIso = new Date().toISOString();
     const hasActiveLease =
-      Boolean(job?.lease_until) &&
-      Date.parse(job!.lease_until!) > Date.now();
+      Boolean(job?.lease_until) && Date.parse(job!.lease_until!) > Date.now();
 
     const updatedAudit = await this.updateAudit(auditId, {
       cancel_requested_at: audit.cancel_requested_at ?? nowIso,
@@ -533,12 +520,20 @@ class InMemoryAuditStore implements AuditPersistenceStore {
   }
 }
 
-function makeRichHtml(title: string, bodyText: string, links: string[], imgs: string[] = []): string {
+function makeRichHtml(
+  title: string,
+  bodyText: string,
+  links: string[],
+  imgs: string[] = []
+): string {
   const linkTags = links
     .map((href, idx) => `<a href="${href}">Link ${idx + 1}</a>`)
     .join("\n");
   const imgTags = imgs
-    .map((src, idx) => `<img src="${src}" alt="Sample image ${idx + 1}" width="100" height="80" />`)
+    .map(
+      (src, idx) =>
+        `<img src="${src}" alt="Sample image ${idx + 1}" width="100" height="80" />`
+    )
     .join("\n");
   const filler = `${bodyText} `.repeat(12).trim();
   return `<!doctype html>
@@ -773,9 +768,7 @@ describe("Phase 3 Durable Job Pipeline & Crawl Control", () => {
     expect(crawledUrls).toContain(`${baseUrl}/js-app`);
     expect(crawledUrls).not.toContain(`${baseUrl}/private-secret`);
     expect(crawledUrls).not.toContain(`${baseUrl}/calendar/2026/05/01`);
-    expect(crawledUrls).not.toContain(
-      `${baseUrl}/products?category=shoes&sort=asc`
-    );
+    expect(crawledUrls).not.toContain(`${baseUrl}/products?category=shoes&sort=asc`);
 
     const oldPage = pages.find((p) => p.url === `${baseUrl}/old-page`);
     expect(oldPage?.final_url).toBe(`${baseUrl}/redirected`);
@@ -789,9 +782,7 @@ describe("Phase 3 Durable Job Pipeline & Crawl Control", () => {
     const job = await store.getJob(auditId);
     expect(job?.checkpoint.robotsBlocked).toContain(`${baseUrl}/private-secret`);
     expect(job?.checkpoint.skippedCounts.loop_calendar).toBeGreaterThanOrEqual(1);
-    expect(job?.checkpoint.skippedCounts.loop_filter_trap).toBeGreaterThanOrEqual(
-      1
-    );
+    expect(job?.checkpoint.skippedCounts.loop_filter_trap).toBeGreaterThanOrEqual(1);
 
     // Verify duplicate image src on home page was deduplicated to 1 row
     const homeImages = Array.from(store.images.values()).filter(
@@ -1133,9 +1124,8 @@ describe("Phase 3 Durable Job Pipeline & Crawl Control", () => {
                   }),
                 };
               },
-              then: (
-                resolve: (val: { data: null; error: null }) => unknown
-              ) => Promise.resolve(resolve({ data: null, error: null })),
+              then: (resolve: (val: { data: null; error: null }) => unknown) =>
+                Promise.resolve(resolve({ data: null, error: null })),
             };
           },
           insert(row: unknown) {
@@ -1223,8 +1213,6 @@ describe("Phase 3 Durable Job Pipeline & Crawl Control", () => {
       onConflict: "audit_id,page_id,src",
       rowCount: 1,
     });
-    expect(broadcasts).toEqual([
-      { channel: `audit:${auditId}`, event: "audit_log" },
-    ]);
+    expect(broadcasts).toEqual([{ channel: `audit:${auditId}`, event: "audit_log" }]);
   });
 });

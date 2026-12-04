@@ -107,12 +107,7 @@ describe("Politeness & Discovery Module", () => {
         accepted: true,
         canonicalUrl: "https://example.com/pricing?a=1&z=2",
         path: "/pricing?a=1&z=2",
-        strippedTrackingParams: [
-          "utm_source",
-          "fbclid",
-          "gclid",
-          "utm_custom",
-        ],
+        strippedTrackingParams: ["utm_source", "fbclid", "gclid", "utm_custom"],
       });
 
       const rootResult = canonicalizeUrl("https://example.com/#top", SEED_URL, ORIGIN);
@@ -164,7 +159,9 @@ describe("Politeness & Discovery Module", () => {
     });
 
     it("rejects non-HTML assets, cross-origin URLs, and invalid/non-HTTP URLs", () => {
-      expect(canonicalizeUrl("https://other.example/docs", SEED_URL, ORIGIN)).toMatchObject({
+      expect(
+        canonicalizeUrl("https://other.example/docs", SEED_URL, ORIGIN)
+      ).toMatchObject({
         accepted: false,
         reason: "cross_origin",
       });
@@ -184,11 +181,15 @@ describe("Politeness & Discovery Module", () => {
         });
       }
 
-      expect(canonicalizeUrl("mailto:hello@example.com", SEED_URL, ORIGIN)).toMatchObject({
+      expect(
+        canonicalizeUrl("mailto:hello@example.com", SEED_URL, ORIGIN)
+      ).toMatchObject({
         accepted: false,
         reason: "invalid_url",
       });
-      expect(canonicalizeUrl("https://user:pass@example.com/admin", SEED_URL, ORIGIN)).toMatchObject({
+      expect(
+        canonicalizeUrl("https://user:pass@example.com/admin", SEED_URL, ORIGIN)
+      ).toMatchObject({
         accepted: false,
         reason: "invalid_url",
       });
@@ -244,7 +245,9 @@ describe("Politeness & Discovery Module", () => {
       }
 
       // Reasonable page <= 10 and <= 3 non-conflicting query params should pass
-      expect(canonicalizeUrl("/catalog?category=shoes&page=3", SEED_URL, ORIGIN)).toMatchObject({
+      expect(
+        canonicalizeUrl("/catalog?category=shoes&page=3", SEED_URL, ORIGIN)
+      ).toMatchObject({
         accepted: true,
         canonicalUrl: "https://example.com/catalog?category=shoes&page=3",
       });
@@ -261,8 +264,18 @@ describe("Politeness & Discovery Module", () => {
         [
           { url: "/ok-depth-5", source: "link", discoveredFrom: SEED_URL, depth: 5 },
           { url: "/too-deep-6", source: "link", discoveredFrom: SEED_URL, depth: 6 },
-          { url: "https://external.example/page", source: "link", discoveredFrom: SEED_URL, depth: 1 },
-          { url: "/events/2031/12/01", source: "link", discoveredFrom: SEED_URL, depth: 1 },
+          {
+            url: "https://external.example/page",
+            source: "link",
+            discoveredFrom: SEED_URL,
+            depth: 1,
+          },
+          {
+            url: "/events/2031/12/01",
+            source: "link",
+            discoveredFrom: SEED_URL,
+            depth: 1,
+          },
           { url: "/shop?page=25", source: "link", discoveredFrom: SEED_URL, depth: 1 },
         ],
         robots,
@@ -290,12 +303,10 @@ describe("Politeness & Discovery Module", () => {
         depth: 1,
       }));
 
-      const updated = enqueueDiscoveredUrls(
-        checkpoint,
-        candidates,
-        robots,
-        { ...DEFAULT_CRAWLER_LIMITS, maxPages: 50 }
-      );
+      const updated = enqueueDiscoveredUrls(checkpoint, candidates, robots, {
+        ...DEFAULT_CRAWLER_LIMITS,
+        maxPages: 50,
+      });
 
       expect(updated.queue.length).toBe(100);
       expect(updated.totalDiscovered).toBe(100);

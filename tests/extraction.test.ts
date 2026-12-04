@@ -2,10 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderPageInSandbox } from "@/features/crawler/browser-render";
-import {
-  assessJsDependency,
-  extractPageData,
-} from "@/features/crawler/extract";
+import { assessJsDependency, extractPageData } from "@/features/crawler/extract";
 
 describe("extractPageData", () => {
   it("extracts metadata, headings, links, images, JSON-LD, and visible text cleanly", () => {
@@ -72,9 +69,7 @@ describe("extractPageData", () => {
     );
     expect(extracted.metaTags["og:title"]).toBe("WebInspect OG Title");
     expect(extracted.metaTags["og:type"]).toBe("website");
-    expect(extracted.metaTags["viewport"]).toBe(
-      "width=device-width, initial-scale=1"
-    );
+    expect(extracted.metaTags["viewport"]).toBe("width=device-width, initial-scale=1");
     expect(extracted.canonicalUrl).toBe(
       "https://example.com/reports/overview?ref=clean"
     );
@@ -349,9 +344,7 @@ describe("renderPageInSandbox", () => {
 
     expect(renderResult.finalUrl).toBe(`${baseUrl}/spa`);
     expect(renderResult.redirectChain).toHaveLength(1);
-    expect(renderResult.redirectChain[0]?.fromUrl).toBe(
-      `${baseUrl}/redirect-to-spa`
-    );
+    expect(renderResult.redirectChain[0]?.fromUrl).toBe(`${baseUrl}/redirect-to-spa`);
     expect(renderResult.redirectChain[0]?.toUrl).toBe(`${baseUrl}/spa`);
     expect(renderResult.redirectChain[0]?.status).toBe(302);
     expect(renderResult.html).toContain("Hydrated Application Heading");

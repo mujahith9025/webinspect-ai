@@ -2,16 +2,28 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AUTOMATED_A11Y_MANUAL_CHECKLIST } from "@/analyzers/registry";
 import { PageField } from "@/components/PageField";
-import { LedgerTable, type LedgerColumn } from "@/components/ledger/LedgerDataDisplay";
+import {
+  EvidenceBlock,
+  LedgerTable,
+  MarginNote,
+  type LedgerColumn,
+} from "@/components/ledger/LedgerDataDisplay";
 import {
   EmptyState,
   ErrorState,
   LedgerButton,
   NotMeasuredBadge,
   PartialState,
+  SeverityMark,
 } from "@/components/ledger/LedgerPrimitives";
-import type { AuditRecord, PersistedPageRow } from "@/features/crawler/jobs";
+import type {
+  AuditRecord,
+  PersistedFindingRow,
+  PersistedPageRow,
+  PersistedScoreRow,
+} from "@/features/crawler/jobs";
 import type {
   AuditJobRow,
   AuditLogRecord,
@@ -20,13 +32,15 @@ import type {
 } from "@/features/crawler/types";
 import type { ErrorCode } from "@/lib/microcopy";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-import type { CrawledPageSummary } from "@/types/inspection";
+import { SITE_CORE_LAYERS, type CrawledPageSummary } from "@/types/inspection";
 
 interface LiveAuditStreamClientProps {
   initialAudit: AuditRecord;
   initialJob: AuditJobRow | null;
   initialPages: PersistedPageRow[];
   initialLogs: AuditLogRecord[];
+  initialFindings?: PersistedFindingRow[];
+  initialScores?: PersistedScoreRow[];
 }
 
 const ACTIVE_STATUSES = new Set<AuditStatus>([
@@ -149,11 +163,19 @@ export function LiveAuditStreamClient({
   initialJob,
   initialPages,
   initialLogs,
+  initialFindings = [],
+  initialScores = [],
 }: LiveAuditStreamClientProps) {
   const [audit, setAudit] = useState<AuditRecord>(initialAudit);
   const [job, setJob] = useState<AuditJobRow | null>(initialJob);
   const [pages, setPages] = useState<PersistedPageRow[]>(initialPages);
   const [logs, setLogs] = useState<AuditLogRecord[]>(initialLogs);
+  const [findings, setFindings] = useState<PersistedFindingRow[]>(initialFindings);
+  const [scores, setScores] = useState<PersistedScoreRow[]>(initialScores);
+  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
+    initialFindings[0]?.id ?? null
+  );
+  const [expandedCategory, setExpandedCategory] = useState<string | null>("seo");
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [realtimeState, setRealtimeState] = useState<
     "connecting" | "subscribed" | "fallback"
@@ -180,6 +202,9 @@ export function LiveAuditStreamClient({
       if ("job" in data) setJob((data.job as AuditJobRow | null) ?? null);
       if (Array.isArray(data.pages)) setPages(data.pages as PersistedPageRow[]);
       if (Array.isArray(data.logs)) setLogs(data.logs as AuditLogRecord[]);
+      if (Array.isArray(data.findings))
+        setFindings(data.findings as PersistedFindingRow[]);
+      if (Array.isArray(data.scores)) setScores(data.scores as PersistedScoreRow[]);
     } catch {
       // Transient fetch retry happens on next tick or Realtime push.
     }
@@ -207,6 +232,34 @@ export function LiveAuditStreamClient({
     });
   }, []);
 
+  const mergeFindingsInState = useCallback((incoming: PersistedFindingRow[]) => {
+    if (incoming.length === 0) return;
+    setFindings((prev) => {
+      const byKey = new Map<string, PersistedFindingRow>();
+      for (const row of prev) {
+        byKey.set(row.id, row);
+      }
+      for (const row of incoming) {
+        byKey.set(row.id, row);
+      }
+      return Array.from(byKey.values());
+    });
+  }, []);
+
+  const mergeScoresInState = useCallback((incoming: PersistedScoreRow[]) => {
+    if (incoming.length === 0) return;
+    setScores((prev) => {
+      const byCat = new Map<string, PersistedScoreRow>();
+      for (const row of prev) {
+        byCat.set(row.category, row);
+      }
+      for (const row of incoming) {
+        byCat.set(row.category, row);
+      }
+      return Array.from(byCat.values());
+    });
+  }, []);
+
   // Subscribe to Supabase Realtime (RLS postgres_changes + broadcast channel for guest & auth live updates)
   useEffect(() => {
     mountedRef.current = true;
@@ -230,6 +283,14 @@ export function LiveAuditStreamClient({
       .on("broadcast", { event: "audit_log" }, ({ payload }) => {
         if (!mountedRef.current || !payload) return;
         appendLogInState(payload as AuditLogRecord);
+      })
+      .on("broadcast", { event: "findings_batch" }, ({ payload }) => {
+        if (!mountedRef.current || !Array.isArray(payload)) return;
+        mergeFindingsInState(payload as PersistedFindingRow[]);
+      })
+      .on("broadcast", { event: "analyzer_progress" }, ({ payload }) => {
+        if (!mountedRef.current || !Array.isArray(payload)) return;
+        mergeScoresInState(payload as PersistedScoreRow[]);
       })
       .on(
         "postgres_changes",
@@ -270,6 +331,32 @@ export function LiveAuditStreamClient({
           appendLogInState(payload.new as AuditLogRecord);
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "findings",
+          filter: `audit_id=eq.${audit.id}`,
+        },
+        (payload) => {
+          if (!mountedRef.current || !payload.new) return;
+          mergeFindingsInState([payload.new as PersistedFindingRow]);
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "scores",
+          filter: `audit_id=eq.${audit.id}`,
+        },
+        (payload) => {
+          if (!mountedRef.current || !payload.new) return;
+          mergeScoresInState([payload.new as PersistedScoreRow]);
+        }
+      )
       .subscribe((status) => {
         if (!mountedRef.current) return;
         if (status === "SUBSCRIBED") {
@@ -287,7 +374,13 @@ export function LiveAuditStreamClient({
       mountedRef.current = false;
       void supabase.removeChannel(channel);
     };
-  }, [audit.id, appendLogInState, upsertPageInState]);
+  }, [
+    audit.id,
+    appendLogInState,
+    mergeFindingsInState,
+    mergeScoresInState,
+    upsertPageInState,
+  ]);
 
   // Pump crawler batch steps cleanly while audit is active
   const runBatchStep = useCallback(async () => {
@@ -377,9 +470,24 @@ export function LiveAuditStreamClient({
   }
 
   const fieldPages: CrawledPageSummary[] = useMemo(() => {
+    const findingStatsByUrl = new Map<string, { total: number; critical: number }>();
+    for (const f of findings) {
+      if (!f.is_scored) continue;
+      const cur = findingStatsByUrl.get(f.page_url) ?? { total: 0, critical: 0 };
+      cur.total += 1;
+      if (f.severity === "critical") cur.critical += 1;
+      findingStatsByUrl.set(f.page_url, cur);
+    }
+
     const crawledMap = new Map<string, CrawledPageSummary>();
     for (const row of pages) {
-      crawledMap.set(row.url, mapPersistedPageToFieldSummary(row));
+      const summary = mapPersistedPageToFieldSummary(row);
+      const countsForUrl = findingStatsByUrl.get(row.url);
+      crawledMap.set(row.url, {
+        ...summary,
+        findingCount: countsForUrl?.total ?? 0,
+        criticalCount: countsForUrl?.critical ?? summary.criticalCount,
+      });
     }
 
     const queue = job?.checkpoint?.queue ?? [];
@@ -404,7 +512,7 @@ export function LiveAuditStreamClient({
     }
 
     return Array.from(crawledMap.values());
-  }, [audit.target_url, isActive, job?.checkpoint?.queue, pages]);
+  }, [audit.target_url, findings, isActive, job?.checkpoint?.queue, pages]);
 
   const queueRemaining = job?.checkpoint?.queue?.length ?? 0;
   const discoveredTotal = Math.max(
@@ -421,6 +529,31 @@ export function LiveAuditStreamClient({
   }, [pages, selectedPath]);
 
   const orderedLogs = useMemo(() => [...logs].reverse(), [logs]);
+
+  const filteredFindings = useMemo(() => {
+    if (!selectedPath) return findings;
+    return findings.filter((item) => {
+      try {
+        return new URL(item.page_url).pathname === selectedPath;
+      } catch {
+        return item.page_url.includes(selectedPath);
+      }
+    });
+  }, [findings, selectedPath]);
+
+  const activeFinding = useMemo(() => {
+    return (
+      filteredFindings.find((f) => f.id === selectedFindingId) ??
+      filteredFindings[0] ??
+      findings[0] ??
+      null
+    );
+  }, [filteredFindings, findings, selectedFindingId]);
+
+  const securityFindings = useMemo(
+    () => filteredFindings.filter((f) => f.category === "security"),
+    [filteredFindings]
+  );
 
   return (
     <div className="space-y-8">
@@ -650,6 +783,247 @@ export function LiveAuditStreamClient({
                 Block / Error: {selectedPageRow.error_reason}
               </p>
             )}
+          </div>
+        )}
+      </section>
+
+      {/* Six Analyzer Ledger Lines filling with findings */}
+      <section aria-labelledby="analyzer-ledger-lines-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="analyzer-ledger-lines-heading"
+            className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
+          >
+            SIX ANALYZER LEDGER LINES ({findings.filter((f) => f.is_scored).length}{" "}
+            SCORED FINDINGS · {securityFindings.length} PASSIVE SECURITY NOTES)
+          </h2>
+          <Link
+            href="/rules"
+            className="font-mono-ledger text-xs uppercase underline underline-offset-4 hover:text-[var(--signal)]"
+          >
+            Browse Rule Library →
+          </Link>
+        </div>
+
+        <div className="border bg-[var(--paper)] rounded-[2px] divide-y">
+          {SITE_CORE_LAYERS.map((layer) => {
+            const scoreRow = scores.find((s) => s.category === layer.category);
+            const catFindings = filteredFindings.filter(
+              (f) => f.category === layer.category
+            );
+            const isExpanded = expandedCategory === layer.category;
+            const isNotMeasured =
+              scoreRow?.status === "not_measured" || layer.category === "performance";
+
+            return (
+              <div key={layer.category} className="p-4 space-y-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <span className="font-mono-ledger text-xs font-semibold border border-[var(--ink)] px-2 py-0.5 rounded-[2px]">
+                      {layer.code}
+                    </span>
+                    <span className="text-sm font-semibold">{layer.label}</span>
+                    <span className="font-mono-ledger text-xs text-[var(--ink-muted)] tabular-nums">
+                      ({layer.weight}%)
+                    </span>
+                    {isNotMeasured ? (
+                      <NotMeasuredBadge label="NOT MEASURED · PHASE 5" />
+                    ) : scoreRow?.status === "measured" ? (
+                      <span className="font-mono-ledger text-[11px] uppercase border border-[var(--ink)] px-1.5 py-0.5 rounded-[2px]">
+                        MEASURED · {catFindings.length}{" "}
+                        {catFindings.length === 1 ? "FINDING" : "FINDINGS"}
+                      </span>
+                    ) : (
+                      <span className="font-mono-ledger text-[11px] uppercase text-[var(--ink-muted)]">
+                        {isActive ? "AWAITING ANALYSIS" : "PENDING"}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    {scoreRow && scoreRow.status === "measured" && (
+                      <span className="font-mono-ledger text-xs text-[var(--ink-muted)] tabular-nums">
+                        CRIT {scoreRow.critical_count} · HIGH {scoreRow.high_count} ·
+                        MED {scoreRow.medium_count} · LOW/INFO {scoreRow.low_count}
+                      </span>
+                    )}
+                    {catFindings.length > 0 && (
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setExpandedCategory((prev) =>
+                            prev === layer.category ? null : layer.category
+                          )
+                        }
+                        className="ledger-btn border px-2.5 py-1 font-mono-ledger text-xs uppercase rounded-[2px] hover:bg-[var(--paper-elevated)]"
+                      >
+                        {isExpanded
+                          ? "Hide Findings"
+                          : `Inspect (${catFindings.length})`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {layer.category === "accessibility" && catFindings.length > 0 && (
+                  <p className="font-mono-ledger text-[11px] text-[var(--ink-muted)]">
+                    Automated WCAG 2.2 AA &amp; rendered DOM checks — supplement with
+                    manual keyboard/screen-reader walkthroughs listed on each finding.
+                  </p>
+                )}
+
+                {isNotMeasured && (
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    {scoreRow?.not_measured_reason ??
+                      "Performance & PageSpeed Insights analyzer arrives in Phase 5."}
+                  </p>
+                )}
+
+                {isExpanded && catFindings.length > 0 && (
+                  <div className="border-t pt-3 space-y-2">
+                    {catFindings.map((f) => {
+                      const isSelected = activeFinding?.id === f.id;
+                      return (
+                        <div
+                          key={f.id}
+                          className={`border rounded-[2px] p-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
+                            isSelected
+                              ? "border-[var(--signal)] bg-[var(--paper-elevated)]"
+                              : "bg-[var(--paper)]"
+                          }`}
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <SeverityMark severity={f.severity} />
+                              <Link
+                                href={`/rules#${f.rule_id}`}
+                                className="font-mono-ledger text-xs font-semibold underline underline-offset-4 hover:text-[var(--signal)]"
+                              >
+                                {f.rule_id}
+                              </Link>
+                              <span className="font-mono-ledger text-xs text-[var(--ink-muted)] break-all">
+                                {f.page_url}
+                              </span>
+                            </div>
+                            <p className="text-xs">{f.evidence}</p>
+                          </div>
+                          <LedgerButton
+                            variant="secondary"
+                            onClick={() => setSelectedFindingId(f.id)}
+                          >
+                            {isSelected ? "Showing Proof" : "Show Proof"}
+                          </LedgerButton>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Passive Security Hygiene line (unscored, informational) */}
+          <div className="p-4 space-y-3 bg-[var(--paper-elevated)]/60">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-mono-ledger text-xs font-semibold border border-[var(--rule)] px-2 py-0.5 rounded-[2px] text-[var(--ink-muted)]">
+                  SEC
+                </span>
+                <span className="text-sm font-semibold">
+                  Basic Security Hygiene (Passive Header Checks)
+                </span>
+                <span className="font-mono-ledger text-[10px] uppercase border border-[var(--rule)] px-1.5 py-0.5 rounded-[2px] text-[var(--ink-muted)]">
+                  UNSCORED · INFORMATIONAL ONLY
+                </span>
+              </div>
+              {securityFindings.length > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={expandedCategory === "security"}
+                  onClick={() =>
+                    setExpandedCategory((prev) =>
+                      prev === "security" ? null : "security"
+                    )
+                  }
+                  className="ledger-btn border px-2.5 py-1 font-mono-ledger text-xs uppercase rounded-[2px] hover:bg-[var(--paper)]"
+                >
+                  {expandedCategory === "security"
+                    ? "Hide Headers"
+                    : `Inspect (${securityFindings.length})`}
+                </button>
+              )}
+            </div>
+
+            {expandedCategory === "security" && securityFindings.length > 0 && (
+              <div className="border-t pt-3 space-y-2">
+                {securityFindings.map((f) => (
+                  <div
+                    key={f.id}
+                    className="border bg-[var(--paper)] p-3 rounded-[2px] flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SeverityMark severity={f.severity} />
+                        <Link
+                          href={`/rules#${f.rule_id}`}
+                          className="font-mono-ledger text-xs font-semibold underline underline-offset-4 hover:text-[var(--signal)]"
+                        >
+                          {f.rule_id}
+                        </Link>
+                      </div>
+                      <p className="text-xs">{f.evidence}</p>
+                    </div>
+                    <LedgerButton
+                      variant="secondary"
+                      onClick={() => setSelectedFindingId(f.id)}
+                    >
+                      Show Proof
+                    </LedgerButton>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Highlighted Evidence & Screenshot Overlay for Selected Finding */}
+        {activeFinding && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start pt-2">
+            <div className="lg:col-span-7">
+              <EvidenceBlock
+                ruleId={activeFinding.rule_id}
+                pageUrl={activeFinding.page_url}
+                selector={activeFinding.selector}
+                snippet={activeFinding.snippet}
+                evidence={activeFinding.evidence}
+                highlightToken={activeFinding.highlight_token}
+                screenshotUrl={
+                  activeFinding.screenshot_path
+                    ? `/api/audits/${audit.id}/screenshot?path=${encodeURIComponent(
+                        activeFinding.screenshot_path
+                      )}`
+                    : null
+                }
+                highlightRect={activeFinding.highlight_rect}
+                sourcePages={activeFinding.source_pages}
+                automatedCheck={activeFinding.category === "accessibility"}
+                manualReviewRequired={
+                  activeFinding.category === "accessibility"
+                    ? [...AUTOMATED_A11Y_MANUAL_CHECKLIST]
+                    : undefined
+                }
+              />
+            </div>
+            <div className="lg:col-span-5">
+              <MarginNote
+                title={`${activeFinding.rule_id} (${activeFinding.category.toUpperCase()})`}
+                whyItMatters={activeFinding.why_it_matters}
+                howToFix={activeFinding.how_to_fix}
+                codePatch={activeFinding.code_patch ?? undefined}
+                critical={activeFinding.severity === "critical"}
+              />
+            </div>
           </div>
         )}
       </section>

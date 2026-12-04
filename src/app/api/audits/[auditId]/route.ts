@@ -56,10 +56,12 @@ export async function GET(
       );
     }
 
-    const [job, pages, logs] = await Promise.all([
+    const [job, pages, logs, findings, scores] = await Promise.all([
       store.getJob(auditId),
       store.listPages(auditId),
       store.listLogs(auditId, 200),
+      store.listFindings ? store.listFindings(auditId) : Promise.resolve([]),
+      store.listScores ? store.listScores(auditId) : Promise.resolve([]),
     ]);
 
     return NextResponse.json({
@@ -67,6 +69,8 @@ export async function GET(
       job,
       pages,
       logs,
+      findings,
+      scores,
     });
   }
 
@@ -121,7 +125,13 @@ export async function GET(
     );
   }
 
-  const [{ data: job }, { data: pages }, { data: logs }] = await Promise.all([
+  const [
+    { data: job },
+    { data: pages },
+    { data: logs },
+    { data: findings },
+    { data: scores },
+  ] = await Promise.all([
     supabase.from("audit_jobs").select("*").eq("audit_id", auditId).maybeSingle(),
     supabase
       .from("pages")
@@ -135,6 +145,16 @@ export async function GET(
       .eq("audit_id", auditId)
       .order("created_at", { ascending: true })
       .limit(200),
+    supabase
+      .from("findings")
+      .select("*")
+      .eq("audit_id", auditId)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("scores")
+      .select("*")
+      .eq("audit_id", auditId)
+      .order("created_at", { ascending: true }),
   ]);
 
   return NextResponse.json({
@@ -142,5 +162,7 @@ export async function GET(
     job: job ?? null,
     pages: pages ?? [],
     logs: logs ?? [],
+    findings: findings ?? [],
+    scores: scores ?? [],
   });
 }

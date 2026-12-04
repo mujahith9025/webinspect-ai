@@ -1,31 +1,177 @@
 import type { ReactNode } from "react";
 import { SeverityMark } from "@/components/ledger/LedgerPrimitives";
-import type { Finding, FindingSeverity, InspectionCategory } from "@/types/inspection";
+import type {
+  Finding,
+  FindingSeverity,
+  HighlightRect,
+  InspectionCategory,
+} from "@/types/inspection";
+
+function renderHighlightedSnippet(
+  snippet: string,
+  highlightToken?: string | null,
+  selector?: string
+): ReactNode {
+  if (!snippet) return snippet;
+
+  const candidates: string[] = [];
+  if (highlightToken && highlightToken.trim().length > 0) {
+    candidates.push(highlightToken.trim());
+  }
+  if (selector) {
+    const attrMatch = selector.match(/\[([^\]=]+)(?:=['"]?([^'"\]]+)['"]?)?\]/);
+    if (attrMatch?.[2]) candidates.push(attrMatch[2]);
+    if (attrMatch?.[1]) candidates.push(attrMatch[1]);
+    const tagMatch = selector.trim().split(/[\s>+~.#:[]/)[0];
+    if (tagMatch && tagMatch.length >= 1) {
+      candidates.push(`<${tagMatch.toLowerCase()}`);
+    }
+  }
+
+  const lowerSnippet = snippet.toLowerCase();
+  for (const token of candidates) {
+    const idx = lowerSnippet.indexOf(token.toLowerCase());
+    if (idx !== -1) {
+      const before = snippet.slice(0, idx);
+      const exact = snippet.slice(idx, idx + token.length);
+      const after = snippet.slice(idx + token.length);
+      return (
+        <>
+          {before}
+          <mark className="bg-[var(--signal)]/15 border-b-2 border-[var(--signal)] text-[var(--ink)] px-0.5 rounded-[1px] font-semibold">
+            {exact}
+          </mark>
+          {after}
+        </>
+      );
+    }
+  }
+
+  return snippet;
+}
 
 export function EvidenceBlock({
   pageUrl,
   selector,
   snippet,
   evidence,
-}: Pick<Finding, "pageUrl" | "selector" | "snippet" | "evidence">) {
+  highlightToken,
+  screenshotUrl,
+  highlightRect,
+  sourcePages,
+  automatedCheck,
+  manualReviewRequired,
+  ruleId,
+}: Pick<Finding, "pageUrl" | "selector" | "snippet" | "evidence"> & {
+  highlightToken?: string | null;
+  screenshotUrl?: string | null;
+  highlightRect?: HighlightRect | null;
+  sourcePages?: string[];
+  automatedCheck?: boolean;
+  manualReviewRequired?: string[];
+  ruleId?: string;
+}) {
+  const rectStyle =
+    highlightRect && highlightRect.viewportWidth > 0 && highlightRect.viewportHeight > 0
+      ? {
+          left: `${Math.max(0, Math.min(98, (highlightRect.x / highlightRect.viewportWidth) * 100))}%`,
+          top: `${Math.max(0, Math.min(98, (highlightRect.y / highlightRect.viewportHeight) * 100))}%`,
+          width: `${Math.max(1.5, Math.min(100, (highlightRect.width / highlightRect.viewportWidth) * 100))}%`,
+          height: `${Math.max(2, Math.min(100, (highlightRect.height / highlightRect.viewportHeight) * 100))}%`,
+        }
+      : null;
+
   return (
     <div className="border rounded-[2px] bg-[var(--paper-elevated)] p-4 space-y-2.5 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b">
-        <span className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-          OBSERVED EVIDENCE
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            OBSERVED EVIDENCE
+          </span>
+          {automatedCheck && (
+            <span className="font-mono-ledger text-[10px] uppercase border border-[var(--rule)] px-1.5 py-0.5 rounded-[2px] text-[var(--ink-muted)]">
+              AUTOMATED CHECK
+            </span>
+          )}
+        </div>
         <span className="font-mono-ledger text-xs break-all">{pageUrl}</span>
       </div>
+
       <div className="font-mono-ledger text-xs text-[var(--ink-muted)] break-all">
         SELECTOR: <span className="text-[var(--ink)]">{selector}</span>
       </div>
+
       <pre
         tabIndex={0}
         className="overflow-x-auto border bg-[var(--paper)] p-3 rounded-[2px] font-mono-ledger text-xs leading-relaxed"
       >
-        <code>{snippet}</code>
+        <code>{renderHighlightedSnippet(snippet, highlightToken, selector)}</code>
       </pre>
+
+      {screenshotUrl && (
+        <div className="space-y-1.5 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            <span>
+              CAPTURED SCREENSHOT {rectStyle ? "// ELEMENT BOUNDING HIGHLIGHT" : ""}
+            </span>
+            {rectStyle && highlightRect && (
+              <span className="tabular-nums">
+                BOX ({highlightRect.x},{highlightRect.y}) {highlightRect.width}×
+                {highlightRect.height}px
+              </span>
+            )}
+          </div>
+          <div className="relative w-full overflow-hidden border border-[var(--ink)] rounded-[2px] bg-[var(--paper)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={screenshotUrl}
+              alt={`Captured page screenshot for ${ruleId ?? "finding"} at ${selector}`}
+              className="block w-full h-auto"
+            />
+            {rectStyle && (
+              <div
+                aria-label={`Highlighted element region for ${selector}`}
+                style={rectStyle}
+                className="pointer-events-none absolute border-2 border-[var(--signal)] bg-[var(--signal)]/15"
+              >
+                <span className="inline-block bg-[var(--signal)] text-[var(--signal-ink)] font-mono-ledger text-[10px] px-1 leading-tight">
+                  {ruleId ?? "TARGET"}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <p className="text-xs text-[var(--ink-muted)]">{evidence}</p>
+
+      {sourcePages && sourcePages.length > 0 && (
+        <div className="border-t pt-2 space-y-1">
+          <p className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            CITING SOURCE PAGES ({sourcePages.length})
+          </p>
+          <ul className="space-y-0.5 font-mono-ledger text-[11px] text-[var(--ink)]">
+            {sourcePages.slice(0, 10).map((src) => (
+              <li key={src} className="break-all">
+                • {src}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {manualReviewRequired && manualReviewRequired.length > 0 && (
+        <div className="border-t pt-2 space-y-1">
+          <p className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            REQUIRED MANUAL ACCESSIBILITY CHECKS
+          </p>
+          <ul className="space-y-0.5 text-xs text-[var(--ink-muted)]">
+            {manualReviewRequired.map((note) => (
+              <li key={note}>• {note}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

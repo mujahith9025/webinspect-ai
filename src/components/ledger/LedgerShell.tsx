@@ -12,12 +12,13 @@ const INDEX_SECTIONS = [
   { code: "02", href: "/audit", label: "Live Audit" },
   { code: "03", href: "/overview", label: "Overview" },
   { code: "04", href: "/issues", label: "Issues" },
-  { code: "05", href: "/compare", label: "Compare" },
-  { code: "06", href: "/reports", label: "Reports" },
-  { code: "07", href: "/projects", label: "Projects" },
-  { code: "08", href: "/settings", label: "Settings" },
-  { code: "09", href: "/design", label: "Design" },
-  { code: "10", href: "/sign-in", label: "Sign in" },
+  { code: "05", href: "/rules", label: "Rule Library" },
+  { code: "06", href: "/compare", label: "Compare" },
+  { code: "07", href: "/reports", label: "Reports" },
+  { code: "08", href: "/projects", label: "Projects" },
+  { code: "09", href: "/settings", label: "Settings" },
+  { code: "10", href: "/design", label: "Design" },
+  { code: "11", href: "/sign-in", label: "Sign in" },
 ] as const;
 
 export function LedgerShell({

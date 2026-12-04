@@ -97,6 +97,8 @@ export async function POST(
     auditId,
     workerId: `api-${crypto.randomUUID()}`,
     batchSize,
+    collectRenderedTelemetry: true,
+    runAnalyzers: true,
   });
 
   return NextResponse.json(result);

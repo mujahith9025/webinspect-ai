@@ -6,13 +6,13 @@ import type { RuleCategory } from "@/analyzers/types";
 import {
   EmptyState,
   LedgerButton,
-  NotMeasuredBadge,
   SeverityMark,
 } from "@/components/ledger/LedgerPrimitives";
 
 const CATEGORY_TABS: ReadonlyArray<{ id: RuleCategory | "all"; label: string }> = [
   { id: "all", label: "All Rules" },
   { id: "seo", label: "01 SEO" },
+  { id: "performance", label: "02 Performance" },
   { id: "accessibility", label: "03 Accessibility" },
   { id: "links", label: "04 Links" },
   { id: "images", label: "05 Images" },
@@ -58,13 +58,16 @@ export function RuleLibraryClient() {
             </h1>
             <p className="text-sm text-[var(--ink-muted)] max-w-[68ch]">
               Every rule is implemented as a pure function with deterministic passing
-              and failing fixtures across Technical SEO, Broken Links, Images, Content,
-              WCAG 2.2 AA Accessibility, and Passive Security Hygiene.
+              and failing fixtures across Technical SEO, Performance &amp; Resources,
+              Broken Links, Images, Content, WCAG 2.2 AA Accessibility, and Passive
+              Security Hygiene.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <NotMeasuredBadge label="PERF: PHASE 5" />
+            <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--ink)] bg-[var(--paper-elevated)] px-2 py-0.5 font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink)]">
+              ALL 6 SCORED CATEGORIES ACTIVE
+            </span>
           </div>
         </div>
 

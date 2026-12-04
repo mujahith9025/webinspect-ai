@@ -1,10 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CategoryAnalysisSummary } from "@/analyzers/index";
+import type { PsiCacheStore } from "@/analyzers/performance";
 import type {
   AnalyzerFindingDraft,
   ImageProbeResult,
   LinkProbeResult,
+  PerfResourceInsights,
+  PerfStrategy,
+  PsiMetricSnapshot,
   RenderedPageTelemetry,
+  ScoringBreakdownLedger,
 } from "@/analyzers/types";
 import type {
   AuditJobRow,
@@ -91,6 +96,8 @@ export interface AuditRecord {
   pages_crawled: number;
   pages_blocked: number;
   overall_score: number | null;
+  scoring_breakdown?: ScoringBreakdownLedger | null;
+  site_blocker_reason?: string | null;
   error_code: string | null;
   blocked_reason: string | null;
   cancel_requested_at: string | null;
@@ -187,6 +194,34 @@ export interface PersistedScoreRow {
   high_count: number;
   medium_count: number;
   low_count: number;
+  created_at: string;
+}
+
+export interface PersistedPerformanceMetricRow {
+  id: string;
+  audit_id: string;
+  page_id: string | null;
+  user_id: string | null;
+  guest_token_hash: string | null;
+  target_url: string;
+  strategy: PerfStrategy;
+  status: "measured" | "not_measured";
+  not_measured_reason: string | null;
+  lighthouse_version: string | null;
+  performance_score: number | null;
+  lab_lcp_ms: number | null;
+  lab_cls: number | null;
+  lab_tbt_ms: number | null;
+  lab_fcp_ms: number | null;
+  lab_speed_index_ms: number | null;
+  field_available: boolean;
+  field_lcp_ms: number | null;
+  field_inp_ms: number | null;
+  field_cls: number | null;
+  field_overall_category: string | null;
+  resources: PerfResourceInsights;
+  source: string;
+  fetched_at: string | null;
   created_at: string;
 }
 
@@ -354,6 +389,14 @@ export interface AuditPersistenceStore {
   ): Promise<PersistedScoreRow[]>;
   listFindings?(auditId: string): Promise<PersistedFindingRow[]>;
   listScores?(auditId: string): Promise<PersistedScoreRow[]>;
+  upsertPerformanceMetrics?(
+    auditId: string,
+    userId: string | null,
+    guestTokenHash: string | null,
+    metrics: PsiMetricSnapshot[]
+  ): Promise<PersistedPerformanceMetricRow[]>;
+  listPerformanceMetrics?(auditId: string): Promise<PersistedPerformanceMetricRow[]>;
+  getPsiCacheStore?(): PsiCacheStore;
   uploadScreenshot?(params: {
     auditId: string;
     userId: string | null;
@@ -1168,7 +1211,7 @@ export function createSupabaseAuditStore(
           category: s.category,
           weight: WEIGHT_MAP[s.category],
           status: s.status,
-          score: null, // Final weighted scoring arrives in Phase 5
+          score: s.score ?? null,
           not_measured_reason: s.notMeasuredReason ?? null,
           critical_count: s.criticalCount,
           high_count: s.highCount,
@@ -1287,6 +1330,104 @@ export function createSupabaseAuditStore(
           .eq("audit_id", auditId)
           .eq("src", src);
       }
+    },
+
+    async upsertPerformanceMetrics(auditId, userId, guestTokenHash, metrics) {
+      if (metrics.length === 0) return [];
+      const rows = metrics.map((m) => ({
+        audit_id: auditId,
+        page_id: m.pageId,
+        user_id: userId,
+        guest_token_hash: guestTokenHash,
+        target_url: m.targetUrl,
+        strategy: m.strategy,
+        status: m.status,
+        not_measured_reason: m.notMeasuredReason,
+        lighthouse_version: m.lighthouseVersion,
+        performance_score: m.performanceScore,
+        lab_lcp_ms: m.lab.lcpMs,
+        lab_cls: m.lab.cls,
+        lab_tbt_ms: m.lab.tbtMs,
+        lab_fcp_ms: m.lab.fcpMs,
+        lab_speed_index_ms: m.lab.speedIndexMs,
+        field_available: m.field.available,
+        field_lcp_ms: m.field.lcpMs,
+        field_inp_ms: m.field.inpMs,
+        field_cls: m.field.cls,
+        field_overall_category: m.field.overallCategory,
+        resources: m.resources,
+        source: m.source,
+        fetched_at: m.fetchedAt ?? new Date().toISOString(),
+      }));
+
+      const { data, error } = await adminClient
+        .from("performance_metrics")
+        .upsert(rows, { onConflict: "audit_id,target_url,strategy" })
+        .select("*");
+
+      if (error || !data) {
+        throw new Error(
+          `Failed to upsert performance metrics: ${error?.message ?? "unknown"}`
+        );
+      }
+
+      const persisted = data as PersistedPerformanceMetricRow[];
+      await broadcastEvent(auditId, "performance_metrics", persisted);
+      return persisted;
+    },
+
+    async listPerformanceMetrics(auditId) {
+      const { data, error } = await adminClient
+        .from("performance_metrics")
+        .select("*")
+        .eq("audit_id", auditId)
+        .order("created_at", { ascending: true });
+
+      if (error || !data) return [];
+      return data as PersistedPerformanceMetricRow[];
+    },
+
+    getPsiCacheStore() {
+      return {
+        async get(cacheKey) {
+          const { data, error } = await adminClient
+            .from("psi_cache")
+            .select("payload, lighthouse_version, fetched_at, expires_at")
+            .eq("cache_key", cacheKey)
+            .gt("expires_at", new Date().toISOString())
+            .maybeSingle();
+
+          if (error || !data) return null;
+          return {
+            payload: data.payload,
+            lighthouseVersion: data.lighthouse_version ?? null,
+            fetchedAt: data.fetched_at,
+          };
+        },
+        async set({
+          cacheKey,
+          targetUrl,
+          strategy,
+          lighthouseVersion,
+          payload,
+          ttlSeconds,
+        }) {
+          const now = Date.now();
+          const expiresAt = new Date(now + ttlSeconds * 1000).toISOString();
+          await adminClient.from("psi_cache").upsert(
+            {
+              cache_key: cacheKey,
+              target_url: targetUrl,
+              strategy,
+              lighthouse_version: lighthouseVersion,
+              payload,
+              fetched_at: new Date(now).toISOString(),
+              expires_at: expiresAt,
+            },
+            { onConflict: "cache_key" }
+          );
+        },
+      };
     },
   };
 }

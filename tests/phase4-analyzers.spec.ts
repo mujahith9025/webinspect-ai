@@ -102,7 +102,7 @@ test.describe("Phase 4 Rule Library, Six Live Ledger Lines & Evidence UI", () =>
     await expect(
       page.getByRole("heading", { level: 1, name: "Inspection Rule Library" })
     ).toBeVisible();
-    await expect(page.getByText(/46 REGISTERED RULES/i)).toBeVisible();
+    await expect(page.getByText(/52 REGISTERED RULES/i)).toBeVisible();
 
     await page.getByRole("button", { name: "Passive Security" }).click();
     await expect(page.getByText(/SEC-001/)).toBeVisible();
@@ -238,9 +238,9 @@ test.describe("Phase 4 Rule Library, Six Live Ledger Lines & Evidence UI", () =>
       await page.goto(`/audit/${auditId}`);
 
       await expect(page.getByText(/SIX ANALYZER LEDGER LINES/i)).toBeVisible();
-      await expect(page.getByText(/SEO & Indexability/i)).toBeVisible();
-      await expect(page.getByText(/Performance & Vitals/i)).toBeVisible();
-      await expect(page.getByText(/NOT MEASURED · PHASE 5/i)).toBeVisible();
+      await expect(page.getByText(/SEO & Indexability/i).first()).toBeVisible();
+      await expect(page.getByText(/Performance & Vitals/i).first()).toBeVisible();
+      await expect(page.getByText(/NOT MEASURED · PSI UNAVAILABLE/i)).toBeVisible();
       await expect(
         page.getByText(/Basic Security Hygiene \(Passive Header Checks\)/i)
       ).toBeVisible();

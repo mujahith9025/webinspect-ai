@@ -1215,4 +1215,85 @@ describe("Phase 3 Durable Job Pipeline & Crawl Control", () => {
     });
     expect(broadcasts).toEqual([{ channel: `audit:${auditId}`, event: "audit_log" }]);
   });
+
+  it("yields status 'partial' and proportional reweighting when PageSpeed Insights call fails", async () => {
+    const store = new InMemoryAuditStore();
+    const persistedScores: Array<{
+      category: string;
+      status: string;
+      score: number | null;
+    }> = [];
+    const persistedPerf: Array<{ strategy: string; status: string }> = [];
+
+    const scoringStore: AuditPersistenceStore = Object.assign(store, {
+      async upsertFindings() {
+        return [];
+      },
+      async upsertScores(
+        _auditId: string,
+        _userId: string | null,
+        summaries: Array<{ category: string; status: string; score?: number | null }>
+      ) {
+        for (const s of summaries) {
+          const idx = persistedScores.findIndex((r) => r.category === s.category);
+          const row = {
+            category: s.category,
+            status: s.status,
+            score: s.score ?? null,
+          };
+          if (idx >= 0) persistedScores[idx] = row;
+          else persistedScores.push(row);
+        }
+        return [];
+      },
+      async upsertPerformanceMetrics(
+        _auditId: string,
+        _userId: string | null,
+        _guestHash: string | null,
+        metrics: Array<{ strategy: string; status: string }>
+      ) {
+        persistedPerf.push(
+          ...metrics.map((m) => ({ strategy: m.strategy, status: m.status }))
+        );
+        return [];
+      },
+    });
+
+    const auditId = "audit-psi-partial";
+    store.seedAudit({
+      id: auditId,
+      targetUrl: `${baseUrl}/`,
+    });
+
+    const failingPsiFetch = (async () =>
+      new Response("quotaExceeded", { status: 429 })) as unknown as typeof fetch;
+
+    const result = await runCrawlToCompletion({
+      store: scoringStore,
+      auditId,
+      workerId: "worker-psi-partial",
+      batchSize: 5,
+      runAnalyzers: true,
+      guardOptions: { allowLoopbackForTestOnly: true, allowedTestPorts: [port] },
+      limits: { maxPages: 3, maxDepth: 2, perHostDelayMs: 10 },
+      performanceOptions: {
+        allowLocalForTest: true,
+        bypassCache: true,
+        maxRetries: 0,
+        retryDelayMs: 0,
+        fetchFn: failingPsiFetch,
+      },
+    });
+
+    expect(result.status).toBe("partial");
+    const updatedAudit = await scoringStore.getAudit(auditId);
+    expect(updatedAudit?.status).toBe("partial");
+    expect(updatedAudit?.scoring_breakdown?.reweighted).toBe(true);
+    expect(updatedAudit?.scoring_breakdown?.measuredBaseWeightSum).toBe(75);
+    expect(updatedAudit?.overall_score).toBeTypeOf("number");
+    const perfScoreRow = persistedScores.find((s) => s.category === "performance");
+    expect(perfScoreRow?.status).toBe("not_measured");
+    expect(perfScoreRow?.score).toBeNull();
+    expect(persistedPerf.some((m) => m.status === "not_measured")).toBe(true);
+  });
 });

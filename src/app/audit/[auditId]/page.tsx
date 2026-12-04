@@ -91,12 +91,15 @@ async function LiveAuditDetailContent({
     );
   }
 
-  const [job, pages, logs, findings, scores] = await Promise.all([
+  const [job, pages, logs, findings, scores, performanceMetrics] = await Promise.all([
     store.getJob(auditId),
     store.listPages(auditId),
     store.listLogs(auditId, 200),
     store.listFindings ? store.listFindings(auditId) : Promise.resolve([]),
     store.listScores ? store.listScores(auditId) : Promise.resolve([]),
+    store.listPerformanceMetrics
+      ? store.listPerformanceMetrics(auditId)
+      : Promise.resolve([]),
   ]);
 
   return (
@@ -107,6 +110,7 @@ async function LiveAuditDetailContent({
       initialLogs={logs}
       initialFindings={findings}
       initialScores={scores}
+      initialPerformanceMetrics={performanceMetrics}
     />
   );
 }

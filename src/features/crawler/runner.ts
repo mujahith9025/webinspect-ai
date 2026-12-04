@@ -1,8 +1,10 @@
 import { probeSitemapEntriesForSeo, runAllPhase4Analyzers } from "@/analyzers/index";
+import type { PerformanceRunOptions } from "@/analyzers/performance";
 import type {
   AnalyzedPageInput,
   AnalyzerSiteContext,
   RenderedPageTelemetry,
+  ScoringBreakdownLedger,
 } from "@/analyzers/types";
 import { renderPageInSandbox } from "@/features/crawler/browser-render";
 import {
@@ -44,8 +46,10 @@ export interface RunCrawlStepOptions {
   retryBaseDelayMs?: number;
   /** Capture live Chromium axe-core, tap targets, focus & screenshots on every crawled page. */
   collectRenderedTelemetry?: boolean;
-  /** Run all 5+1 Phase 4 analyzers upon crawl completion (defaults to true when store supports finding persistence). */
+  /** Run all analyzers + Phase 5 PSI/scoring upon crawl completion (defaults to true when store supports finding persistence). */
   runAnalyzers?: boolean;
+  /** Optional Phase 5 PageSpeed Insights overrides (timeouts, mock fetchFn, etc.). */
+  performanceOptions?: PerformanceRunOptions;
 }
 
 export interface RunCrawlToCompletionOptions extends RunCrawlStepOptions {
@@ -158,6 +162,7 @@ async function finalizeAnalyzingScoringDone(params: {
   runAnalyzers: boolean;
   guardOptions?: GuardOptions;
   robots?: RobotsEvaluation;
+  performanceOptions?: PerformanceRunOptions;
 }): Promise<StepRunResult> {
   const {
     store,
@@ -169,6 +174,7 @@ async function finalizeAnalyzingScoringDone(params: {
     runAnalyzers,
     guardOptions,
     robots,
+    performanceOptions,
   } = params;
   const auditId = audit.id;
 
@@ -193,11 +199,14 @@ async function finalizeAnalyzingScoringDone(params: {
       guest_token_hash: audit.guest_token_hash,
       level: "info",
       stage: "analyzing",
-      message: `Crawl frontier complete (${cleanCheckpoint.visited.length} page(s) visited). Running Phase 4 analyzers.`,
+      message: `Crawl frontier complete (${cleanCheckpoint.visited.length} page(s) visited). Running Phase 4–5 analyzers & telemetry.`,
     });
   }
 
   let totalFindingsCount = 0;
+  let psiFailureOccurred = false;
+  let computedBreakdown: ScoringBreakdownLedger | null = null;
+  let computedLighthouseVersion: string | null = null;
 
   if (runAnalyzers) {
     const persistedPages = await store.listPages(auditId);
@@ -281,7 +290,13 @@ async function finalizeAnalyzingScoringDone(params: {
         guardOptions,
       };
 
+      const resolvedPerfOptions: PerformanceRunOptions = {
+        ...performanceOptions,
+        cacheStore: performanceOptions?.cacheStore ?? store.getPsiCacheStore?.(),
+      };
+
       const suiteResult = await runAllPhase4Analyzers(siteContext, {
+        performanceOptions: resolvedPerfOptions,
         onCategoryComplete: async (summary, categoryFindings) => {
           if (categoryFindings.length > 0 && store.upsertFindings) {
             await store.upsertFindings(
@@ -322,6 +337,27 @@ async function finalizeAnalyzingScoringDone(params: {
           });
         },
       });
+
+      psiFailureOccurred = suiteResult.psiFailureOccurred;
+      computedBreakdown = suiteResult.scoringBreakdown;
+      computedLighthouseVersion = suiteResult.lighthouseVersion;
+
+      if (suiteResult.performanceMetrics.length > 0 && store.upsertPerformanceMetrics) {
+        await store.upsertPerformanceMetrics(
+          auditId,
+          audit.user_id,
+          audit.guest_token_hash,
+          suiteResult.performanceMetrics
+        );
+      }
+
+      if (store.upsertScores) {
+        await store.upsertScores(
+          auditId,
+          audit.user_id,
+          suiteResult.categorySummaries.filter((s) => s.category !== "security")
+        );
+      }
 
       await store.updateLinkProbes?.(auditId, suiteResult.linkProbes);
       await store.updateImageProbes?.(auditId, suiteResult.imageProbes);
@@ -380,7 +416,7 @@ async function finalizeAnalyzingScoringDone(params: {
     finalStatus = "failed";
     blockedReason =
       blockedReason ?? "All crawled pages failed or were blocked during inspection.";
-  } else if (counts.error > 0 || pagesBlocked > 0) {
+  } else if (counts.error > 0 || pagesBlocked > 0 || psiFailureOccurred) {
     finalStatus = "partial";
   }
 
@@ -392,6 +428,15 @@ async function finalizeAnalyzingScoringDone(params: {
     pages_crawled: cleanCheckpoint.visited.length,
     pages_blocked: pagesBlocked,
     blocked_reason: blockedReason,
+    ...(computedBreakdown
+      ? {
+          overall_score: computedBreakdown.overallScore,
+          scoring_version: computedBreakdown.scoringVersion,
+          lighthouse_version: computedLighthouseVersion ?? "not-measured",
+          scoring_breakdown: computedBreakdown,
+          site_blocker_reason: computedBreakdown.siteBlockerReason,
+        }
+      : {}),
     completed_at: nowIso,
   });
 
@@ -443,6 +488,7 @@ export async function runCrawlStep(
     retryBaseDelayMs = 1_000,
     collectRenderedTelemetry = false,
     runAnalyzers = typeof store.upsertFindings === "function",
+    performanceOptions,
   } = options;
 
   const existingAudit = await store.getAudit(auditId);
@@ -640,6 +686,7 @@ export async function runCrawlStep(
         pagesProcessedInBatch,
         runAnalyzers,
         guardOptions,
+        performanceOptions,
       });
       leaseHeld = false;
       return res;
@@ -1236,6 +1283,7 @@ export async function runCrawlStep(
       runAnalyzers,
       guardOptions,
       robots,
+      performanceOptions,
     });
     leaseHeld = false;
     return finalResult;

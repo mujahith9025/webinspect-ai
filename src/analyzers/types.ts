@@ -12,7 +12,7 @@ import type {
 } from "@/types/inspection";
 
 export type RuleCategory =
-  "seo" | "links" | "images" | "content" | "accessibility" | "security";
+  "seo" | "performance" | "links" | "images" | "content" | "accessibility" | "security";
 
 export type RuleSeverity = ExtendedFindingSeverity;
 
@@ -219,4 +219,113 @@ export interface AnalyzerFindingDraft {
 export interface RegisteredRule<TInput = AnalyzerSiteContext> {
   meta: RuleMetadata;
   evaluate: (input: TInput) => AnalyzerFindingDraft[] | Promise<AnalyzerFindingDraft[]>;
+}
+
+export type PerfStrategy = "mobile" | "desktop";
+
+export interface PerfResourceInsights {
+  totalScriptBytes: number | null;
+  heavyScripts: Array<{ url: string; totalBytes: number }>;
+  renderBlockingItems: Array<{ url: string; wastedMs: number }>;
+  unusedJavascriptBytes: number | null;
+  unusedCssBytes: number | null;
+  fontDisplayIssues: string[];
+  uncompressedResources: string[];
+  weakCacheResources: string[];
+}
+
+export interface PsiMetricSnapshot {
+  targetUrl: string;
+  pageId: string | null;
+  strategy: PerfStrategy;
+  status: "measured" | "not_measured";
+  notMeasuredReason: string | null;
+  lighthouseVersion: string | null;
+  performanceScore: number | null;
+  lab: {
+    lcpMs: number | null;
+    cls: number | null;
+    tbtMs: number | null;
+    fcpMs: number | null;
+    speedIndexMs: number | null;
+  };
+  field: {
+    available: boolean;
+    lcpMs: number | null;
+    inpMs: number | null;
+    cls: number | null;
+    overallCategory: string | null;
+  };
+  resources: PerfResourceInsights;
+  source: "psi_live" | "psi_cache" | "skipped_local" | "psi_failed";
+  fetchedAt: string | null;
+}
+
+export interface GroupedTaskLocation {
+  pageUrl: string;
+  selector: string;
+  snippet: string;
+  screenshotPath: string | null;
+  highlightRect: HighlightRect | null;
+  evidence: string;
+}
+
+export interface GroupedFixTask {
+  rank: number;
+  ruleId: string;
+  title: string;
+  category: FindingCategory;
+  severity: RuleSeverity;
+  confidence: FindingConfidence;
+  effort: FindingEffort;
+  affectedCount: number;
+  totalPages: number;
+  reach: number;
+  priorityScore: number;
+  locations: GroupedTaskLocation[];
+  expectedEffect: string;
+  howToFix: string;
+  codePatch: AnalyzerFindingDraft["codePatch"] | null;
+}
+
+export interface ScoringCategoryDeduction {
+  ruleId: string;
+  title: string;
+  severity: RuleSeverity;
+  penaltyWeight: number;
+  affectedPages: number;
+  totalPages: number;
+  shareOfPages: number;
+  deductionPoints: number;
+}
+
+export interface ScoringCategoryBreakdown {
+  category: "seo" | "performance" | "accessibility" | "links" | "images" | "content";
+  label: string;
+  baseWeight: number;
+  effectiveWeight: number;
+  status: "measured" | "not_measured";
+  score: number | null;
+  notMeasuredReason: string | null;
+  deductions: ScoringCategoryDeduction[];
+  criticalCount: number;
+  highCount: number;
+  mediumCount: number;
+  lowCount: number;
+  infoCount: number;
+}
+
+export interface ScoringBreakdownLedger {
+  scoringVersion: string;
+  lighthouseVersion: string | null;
+  totalMeasuredPages: number;
+  rawWeightedScore: number | null;
+  overallScore: number | null;
+  overallStatus: "measured" | "not_measured";
+  siteBlockerTriggered: boolean;
+  siteBlockerReason: string | null;
+  reweighted: boolean;
+  measuredBaseWeightSum: number;
+  categories: ScoringCategoryBreakdown[];
+  fixFirst: GroupedFixTask[];
 }

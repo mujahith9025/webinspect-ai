@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AUTOMATED_A11Y_MANUAL_CHECKLIST } from "@/analyzers/registry";
+import { CwvRuledScales } from "@/components/CwvRuledScales";
 import { PageField } from "@/components/PageField";
+import { ScoringBreakdownLedgerView } from "@/components/ScoringBreakdownLedger";
+import { SiteCore } from "@/components/SiteCore";
 import {
   EvidenceBlock,
   LedgerTable,
@@ -22,6 +25,7 @@ import type {
   AuditRecord,
   PersistedFindingRow,
   PersistedPageRow,
+  PersistedPerformanceMetricRow,
   PersistedScoreRow,
 } from "@/features/crawler/jobs";
 import type {
@@ -32,7 +36,11 @@ import type {
 } from "@/features/crawler/types";
 import type { ErrorCode } from "@/lib/microcopy";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { SITE_CORE_LAYERS, type CrawledPageSummary } from "@/types/inspection";
+import {
+  SITE_CORE_LAYERS,
+  type CategoryScore,
+  type CrawledPageSummary,
+} from "@/types/inspection";
 
 interface LiveAuditStreamClientProps {
   initialAudit: AuditRecord;
@@ -41,6 +49,7 @@ interface LiveAuditStreamClientProps {
   initialLogs: AuditLogRecord[];
   initialFindings?: PersistedFindingRow[];
   initialScores?: PersistedScoreRow[];
+  initialPerformanceMetrics?: PersistedPerformanceMetricRow[];
 }
 
 const ACTIVE_STATUSES = new Set<AuditStatus>([
@@ -165,6 +174,7 @@ export function LiveAuditStreamClient({
   initialLogs,
   initialFindings = [],
   initialScores = [],
+  initialPerformanceMetrics = [],
 }: LiveAuditStreamClientProps) {
   const [audit, setAudit] = useState<AuditRecord>(initialAudit);
   const [job, setJob] = useState<AuditJobRow | null>(initialJob);
@@ -172,6 +182,9 @@ export function LiveAuditStreamClient({
   const [logs, setLogs] = useState<AuditLogRecord[]>(initialLogs);
   const [findings, setFindings] = useState<PersistedFindingRow[]>(initialFindings);
   const [scores, setScores] = useState<PersistedScoreRow[]>(initialScores);
+  const [performanceMetrics, setPerformanceMetrics] = useState<
+    PersistedPerformanceMetricRow[]
+  >(initialPerformanceMetrics);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
     initialFindings[0]?.id ?? null
   );
@@ -205,6 +218,11 @@ export function LiveAuditStreamClient({
       if (Array.isArray(data.findings))
         setFindings(data.findings as PersistedFindingRow[]);
       if (Array.isArray(data.scores)) setScores(data.scores as PersistedScoreRow[]);
+      if (Array.isArray(data.performanceMetrics)) {
+        setPerformanceMetrics(
+          data.performanceMetrics as PersistedPerformanceMetricRow[]
+        );
+      }
     } catch {
       // Transient fetch retry happens on next tick or Realtime push.
     }
@@ -291,6 +309,10 @@ export function LiveAuditStreamClient({
       .on("broadcast", { event: "analyzer_progress" }, ({ payload }) => {
         if (!mountedRef.current || !Array.isArray(payload)) return;
         mergeScoresInState(payload as PersistedScoreRow[]);
+      })
+      .on("broadcast", { event: "performance_metrics" }, ({ payload }) => {
+        if (!mountedRef.current || !Array.isArray(payload)) return;
+        setPerformanceMetrics(payload as PersistedPerformanceMetricRow[]);
       })
       .on(
         "postgres_changes",
@@ -555,6 +577,50 @@ export function LiveAuditStreamClient({
     [filteredFindings]
   );
 
+  const siteCoreCategories: CategoryScore[] = useMemo(() => {
+    return SITE_CORE_LAYERS.map((layer) => {
+      const row = scores.find((s) => s.category === layer.category);
+      const breakdownCat = audit.scoring_breakdown?.categories.find(
+        (c) => c.category === layer.category
+      );
+      return {
+        category: layer.category,
+        label: layer.label,
+        weight: layer.weight,
+        status: row?.status ?? breakdownCat?.status ?? "not_measured",
+        score: row?.score ?? breakdownCat?.score ?? null,
+        notMeasuredReason:
+          row?.not_measured_reason ??
+          breakdownCat?.notMeasuredReason ??
+          (isActive ? "Evaluation in progress." : undefined),
+        findingCounts: {
+          critical: row?.critical_count ?? breakdownCat?.criticalCount ?? 0,
+          high: row?.high_count ?? breakdownCat?.highCount ?? 0,
+          medium: row?.medium_count ?? breakdownCat?.mediumCount ?? 0,
+          low: row?.low_count ?? breakdownCat?.lowCount ?? 0,
+        },
+      };
+    });
+  }, [audit.scoring_breakdown, isActive, scores]);
+
+  const handleInspectTaskLocation = useCallback(
+    (pageUrl: string, ruleId: string) => {
+      try {
+        setSelectedPath(new URL(pageUrl).pathname);
+      } catch {
+        setSelectedPath(null);
+      }
+      const match = findings.find(
+        (f) => f.rule_id === ruleId && f.page_url === pageUrl
+      );
+      if (match) {
+        setExpandedCategory(match.category);
+        setSelectedFindingId(match.id);
+      }
+    },
+    [findings]
+  );
+
   return (
     <div className="space-y-8">
       {/* Header & Real-Count Stage Line */}
@@ -691,7 +757,11 @@ export function LiveAuditStreamClient({
           <PartialState
             measuredCount={Math.max(0, crawledCount - audit.pages_blocked)}
             totalCount={Math.max(crawledCount, 1)}
-            detail={`Partial crawl completed: ${audit.pages_blocked} route(s) were blocked or unreachable while extracted routes remain saved.`}
+            detail={
+              audit.pages_blocked > 0
+                ? `Partial inspection completed: ${audit.pages_blocked} route(s) were blocked or unreachable while extracted routes remain saved.`
+                : "Partial inspection completed: PageSpeed Insights telemetry failed or was unavailable, so remaining categories were proportionally reweighted."
+            }
           />
         )}
 
@@ -711,6 +781,23 @@ export function LiveAuditStreamClient({
           </div>
         )}
       </section>
+
+      {/* Live Site Core Radial Score + Category Breakdown */}
+      {(scores.length > 0 || !isActive || audit.overall_score !== null) && (
+        <section aria-labelledby="live-site-core-heading">
+          <h2 id="live-site-core-heading" className="sr-only">
+            Site Core Composite Health Score
+          </h2>
+          <SiteCore
+            title={`Site Core // ${audit.target_url}`}
+            overallScore={
+              audit.scoring_breakdown?.overallScore ?? audit.overall_score ?? null
+            }
+            overallStatus={audit.overall_score !== null ? "measured" : "not_measured"}
+            categories={siteCoreCategories}
+          />
+        </section>
+      )}
 
       {/* Page Field updating square by square */}
       <section aria-labelledby="live-field-heading" className="space-y-4">
@@ -812,8 +899,7 @@ export function LiveAuditStreamClient({
               (f) => f.category === layer.category
             );
             const isExpanded = expandedCategory === layer.category;
-            const isNotMeasured =
-              scoreRow?.status === "not_measured" || layer.category === "performance";
+            const isNotMeasured = scoreRow?.status === "not_measured";
 
             return (
               <div key={layer.category} className="p-4 space-y-3">
@@ -827,10 +913,18 @@ export function LiveAuditStreamClient({
                       ({layer.weight}%)
                     </span>
                     {isNotMeasured ? (
-                      <NotMeasuredBadge label="NOT MEASURED · PHASE 5" />
+                      <NotMeasuredBadge
+                        label={
+                          layer.category === "performance"
+                            ? "NOT MEASURED · PSI UNAVAILABLE"
+                            : "NOT MEASURED"
+                        }
+                      />
                     ) : scoreRow?.status === "measured" ? (
                       <span className="font-mono-ledger text-[11px] uppercase border border-[var(--ink)] px-1.5 py-0.5 rounded-[2px]">
-                        MEASURED · {catFindings.length}{" "}
+                        MEASURED ·{" "}
+                        {scoreRow.score !== null ? `${scoreRow.score}/100 · ` : ""}
+                        {catFindings.length}{" "}
                         {catFindings.length === 1 ? "FINDING" : "FINDINGS"}
                       </span>
                     ) : (
@@ -1027,6 +1121,19 @@ export function LiveAuditStreamClient({
           </div>
         )}
       </section>
+
+      {/* Core Web Vitals Ruled Scales (Lab vs CrUX Field) */}
+      {(performanceMetrics.length > 0 || !isActive) && (
+        <CwvRuledScales metrics={performanceMetrics} />
+      )}
+
+      {/* How this score was calculated + Numbered Fix First Priority Tasks */}
+      {audit.scoring_breakdown && (
+        <ScoringBreakdownLedgerView
+          breakdown={audit.scoring_breakdown}
+          onSelectRuleOrUrl={handleInspectTaskLocation}
+        />
+      )}
 
       {/* Monospace Activity Log */}
       <section aria-labelledby="mono-activity-log-heading" className="space-y-3">

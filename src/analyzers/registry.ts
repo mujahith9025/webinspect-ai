@@ -1104,6 +1104,148 @@ export const RULE_REGISTRY: readonly RuleMetadata[] = [
       targetNote: "Passive HTTP response header",
     },
   },
+  // ===========================================================================
+  // 7. PERFORMANCE & RESOURCE HYGIENE (PERF-012 .. PERF-017)
+  // ===========================================================================
+  {
+    ruleId: "PERF-012",
+    version: RULE_REGISTRY_VERSION,
+    category: "performance",
+    defaultSeverity: "high",
+    effort: "moderate",
+    isScored: true,
+    automated: true,
+    title: "Heavy JavaScript payload or excessive script count",
+    description:
+      "Flags pages loading heavy script bundles (>300 KB compressed/total script weight or excessive blocking script tags) that delay main-thread hydration and Total Blocking Time.",
+    whyItMatters:
+      "Large JavaScript bundles saturate network bandwidth and block main-thread parsing, hurting TBT, INP, and LCP.",
+    howToFix:
+      "Code-split non-critical routes, lazy-load heavy third-party widgets, and trim unused dependencies.",
+    manualReviewNotes: [
+      "Audit bundle composition to ensure analytics/embed scripts load after hydration.",
+    ],
+    fixtures: {
+      passingHtmlOrHeader: '<script src="/app.min.js" defer></script>',
+      failingHtmlOrHeader: '<script src="/vendor-huge-900kb.js"></script>',
+      targetNote: "Script payload and script tag budget",
+    },
+  },
+  {
+    ruleId: "PERF-013",
+    version: RULE_REGISTRY_VERSION,
+    category: "performance",
+    defaultSeverity: "high",
+    effort: "moderate",
+    isScored: true,
+    automated: true,
+    title: "Render-blocking stylesheets or synchronous head scripts",
+    description:
+      "Detects synchronous <script src> elements in <head> without defer/async/module and excessive blocking external stylesheets reported by Lighthouse or static HTML.",
+    whyItMatters:
+      "Render-blocking assets pause first paint until network downloads and CSSOM/JS execution finish.",
+    howToFix:
+      "Add defer or type=module to non-critical head scripts and inline critical CSS while deferring non-critical styles.",
+    manualReviewNotes: [],
+    fixtures: {
+      passingHtmlOrHeader: '<head><script src="/boot.js" defer></script></head>',
+      failingHtmlOrHeader: '<head><script src="/sync-widget.js"></script></head>',
+      targetNote: "Document <head> render-blocking resources",
+    },
+  },
+  {
+    ruleId: "PERF-014",
+    version: RULE_REGISTRY_VERSION,
+    category: "performance",
+    defaultSeverity: "medium",
+    effort: "moderate",
+    isScored: true,
+    automated: true,
+    title: "Significant unused JavaScript or CSS bytes",
+    description:
+      "Surfaces Lighthouse coverage insights when >50 KB of downloaded JavaScript or CSS goes unused during initial page load.",
+    whyItMatters:
+      "Shipping unused code wastes download bytes, parse time, and memory on mobile devices.",
+    howToFix:
+      "Tree-shake dead imports, purge unused CSS utilities, and split route-specific styles/components.",
+    manualReviewNotes: [],
+    fixtures: {
+      passingHtmlOrHeader: "/* Route-scoped CSS chunk (4 KB) */",
+      failingHtmlOrHeader: "/* Legacy bundle (180 KB unused bytes on landing) */",
+      targetNote: "Lighthouse unused-javascript / unused-css-rules",
+    },
+  },
+  {
+    ruleId: "PERF-015",
+    version: RULE_REGISTRY_VERSION,
+    category: "performance",
+    defaultSeverity: "medium",
+    effort: "quick",
+    isScored: true,
+    automated: true,
+    title: "Web fonts missing font-display or preload hints",
+    description:
+      "Checks @font-face rules and Google Font stylesheets for font-display: swap/optional and excessive un-preloaded custom font requests.",
+    whyItMatters:
+      "Fonts without font-display cause invisible text (FOIT) and late layout shifts when fallback glyphs swap.",
+    howToFix:
+      "Set font-display: swap (or optional) in @font-face / Google Fonts display=swap and preload primary headings font.",
+    manualReviewNotes: [],
+    fixtures: {
+      passingHtmlOrHeader:
+        '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter&display=swap" />',
+      failingHtmlOrHeader:
+        '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter" />',
+      targetNote: "Web font stylesheets and @font-face declarations",
+    },
+  },
+  {
+    ruleId: "PERF-016",
+    version: RULE_REGISTRY_VERSION,
+    category: "performance",
+    defaultSeverity: "medium",
+    effort: "quick",
+    isScored: true,
+    automated: true,
+    title: "Text response missing gzip or brotli compression",
+    description:
+      "Checks HTTP Content-Encoding headers and Lighthouse text-compression diagnostics on HTML/text responses larger than 1.4 KB.",
+    whyItMatters:
+      "Uncompressed HTML, CSS, and JS payloads take 3–5x longer to transfer over cellular networks.",
+    howToFix:
+      "Enable Brotli (br) or gzip compression at the CDN, reverse proxy, or server response layer.",
+    manualReviewNotes: [],
+    fixtures: {
+      passingHtmlOrHeader: "content-encoding: br",
+      failingHtmlOrHeader: "content-encoding: identity (84 KB HTML)",
+      targetNote: "HTTP response compression header",
+    },
+  },
+  {
+    ruleId: "PERF-017",
+    version: RULE_REGISTRY_VERSION,
+    category: "performance",
+    defaultSeverity: "low",
+    effort: "quick",
+    isScored: true,
+    automated: true,
+    title: "Missing or suboptimal Cache-Control policy on page or static assets",
+    description:
+      "Reports absent Cache-Control headers on public document responses or static asset diagnostics with weak cache lifetimes from Lighthouse.",
+    whyItMatters:
+      "Proper cache headers reduce repeat-visit latency and edge origin load.",
+    howToFix:
+      "Serve versioned static assets with public, max-age=31536000, immutable and public pages with s-maxage + stale-while-revalidate.",
+    manualReviewNotes: [
+      "Private authenticated dashboards should intentionally keep no-store / private headers.",
+    ],
+    fixtures: {
+      passingHtmlOrHeader:
+        "cache-control: public, max-age=300, stale-while-revalidate=60",
+      failingHtmlOrHeader: "(cache-control header omitted)",
+      targetNote: "HTTP Cache-Control header & Lighthouse cache audit",
+    },
+  },
 ] as const;
 
 export const RULE_BY_ID: ReadonlyMap<string, RuleMetadata> = new Map(

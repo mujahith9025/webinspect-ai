@@ -104,7 +104,7 @@ export function getSystemHealthSnapshot(): SystemHealthSnapshot {
   const hasAiGateway = Boolean(
     process.env.VERCEL_OIDC_TOKEN?.trim() || process.env.AI_GATEWAY_API_KEY?.trim()
   );
-  const hasPageSpeedKey = Boolean(process.env.PAGESPEED_API_KEY?.trim());
+  const hasPageSpeedKey = Boolean(getPageSpeedApiKey());
   const envName = getRuntimeEnvironment();
 
   const readiness: ServiceReadinessItem[] = [
@@ -145,8 +145,8 @@ export function getSystemHealthSnapshot(): SystemHealthSnapshot {
       label: "PageSpeed Insights API",
       state: hasPageSpeedKey ? "configured" : "not_measured",
       detail: hasPageSpeedKey
-        ? "PAGESPEED_API_KEY present for server telemetry calls."
-        : "Not measured — PAGESPEED_API_KEY not yet set (scheduled for Phase 3).",
+        ? "PAGESPEED_API_KEY present for server-side PageSpeed Insights telemetry."
+        : "Optional key not set — PageSpeed Insights runs without API key quota expansion.",
     },
   ];
 
@@ -157,4 +157,9 @@ export function getSystemHealthSnapshot(): SystemHealthSnapshot {
     checkedAt: new Date().toISOString(),
     readiness,
   };
+}
+
+export function getPageSpeedApiKey(): string | null {
+  const raw = process.env.PAGESPEED_API_KEY?.trim();
+  return raw && raw.length > 0 ? raw : null;
 }

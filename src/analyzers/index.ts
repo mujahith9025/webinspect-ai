@@ -2,13 +2,20 @@ import { analyzeAccessibility } from "@/analyzers/accessibility";
 import { runContentAnalyzer } from "@/analyzers/content";
 import { probeImagesForSite, runImagesAnalyzer } from "@/analyzers/images";
 import { probeLinksForSite, runLinksAnalyzer } from "@/analyzers/links";
+import {
+  type PerformanceRunOptions,
+  runPerformanceAnalyzer,
+} from "@/analyzers/performance";
 import { createFindingFingerprint } from "@/analyzers/registry";
+import { computeDeterministicScores } from "@/analyzers/scoring";
 import { runSeoAnalyzer } from "@/analyzers/seo";
 import { analyzeSecurity } from "@/analyzers/security";
 import type {
   AnalyzerFindingDraft,
   AnalyzerSiteContext,
+  PsiMetricSnapshot,
   RuleCategory,
+  ScoringBreakdownLedger,
   SitemapAuditEntry,
 } from "@/analyzers/types";
 import { pinnedFetch } from "@/features/crawler/guard";
@@ -18,6 +25,7 @@ import type { InspectionCategory } from "@/types/inspection";
 export interface CategoryAnalysisSummary {
   category: InspectionCategory | "security";
   status: "measured" | "not_measured";
+  score?: number | null;
   notMeasuredReason?: string;
   criticalCount: number;
   highCount: number;
@@ -32,6 +40,10 @@ export interface SiteAnalyzerSuiteResult {
   categorySummaries: CategoryAnalysisSummary[];
   linkProbes: NonNullable<AnalyzerSiteContext["linkProbes"]>;
   imageProbes: NonNullable<AnalyzerSiteContext["imageProbes"]>;
+  performanceMetrics: PsiMetricSnapshot[];
+  lighthouseVersion: string | null;
+  psiFailureOccurred: boolean;
+  scoringBreakdown: ScoringBreakdownLedger;
 }
 
 export interface RunSuiteProgressCallbacks {
@@ -39,6 +51,7 @@ export interface RunSuiteProgressCallbacks {
     summary: CategoryAnalysisSummary,
     categoryFindings: Array<AnalyzerFindingDraft & { findingFingerprint: string }>
   ) => Promise<void> | void;
+  performanceOptions?: PerformanceRunOptions;
 }
 
 export async function probeSitemapEntriesForSeo(
@@ -104,24 +117,14 @@ export async function probeSitemapEntriesForSeo(
 }
 
 function summarizeCategoryFindings(
-  category: RuleCategory | "performance",
-  drafts: AnalyzerFindingDraft[]
-): CategoryAnalysisSummary {
-  if (category === "performance") {
-    return {
-      category: "performance",
-      status: "not_measured",
-      notMeasuredReason:
-        "Performance & PageSpeed Insights analyzer arrives in Phase 5.",
-      criticalCount: 0,
-      highCount: 0,
-      mediumCount: 0,
-      lowCount: 0,
-      infoCount: 0,
-      totalFindings: 0,
-    };
+  category: RuleCategory,
+  drafts: AnalyzerFindingDraft[],
+  overrides?: {
+    status?: "measured" | "not_measured";
+    score?: number | null;
+    notMeasuredReason?: string | null;
   }
-
+): CategoryAnalysisSummary {
   let criticalCount = 0;
   let highCount = 0;
   let mediumCount = 0;
@@ -138,7 +141,9 @@ function summarizeCategoryFindings(
 
   return {
     category,
-    status: "measured",
+    status: overrides?.status ?? "measured",
+    score: overrides?.score ?? null,
+    notMeasuredReason: overrides?.notMeasuredReason ?? undefined,
     criticalCount,
     highCount,
     mediumCount,
@@ -205,10 +210,17 @@ export async function runAllPhase4Analyzers(
   categorySummaries.push(seoSummary);
   await callbacks.onCategoryComplete?.(seoSummary, seoDrafts);
 
-  // 02. Performance (Phase 5 placeholder — explicitly NOT MEASURED)
-  const perfSummary = summarizeCategoryFindings("performance", []);
+  // 02. Performance & PageSpeed Insights (Phase 5)
+  const perfResult = await runPerformanceAnalyzer(ctx, callbacks.performanceOptions);
+  const perfDrafts = tagFingerprints(perfResult.findings);
+  const perfSummary = summarizeCategoryFindings("performance", perfDrafts, {
+    status: perfResult.status,
+    score: perfResult.performanceScore,
+    notMeasuredReason: perfResult.notMeasuredReason,
+  });
+  allFindings.push(...perfDrafts);
   categorySummaries.push(perfSummary);
-  await callbacks.onCategoryComplete?.(perfSummary, []);
+  await callbacks.onCategoryComplete?.(perfSummary, perfDrafts);
 
   // 03. Accessibility
   const a11yDrafts = tagFingerprints(await analyzeAccessibility(ctx));
@@ -245,10 +257,44 @@ export async function runAllPhase4Analyzers(
   categorySummaries.push(securitySummary);
   await callbacks.onCategoryComplete?.(securitySummary, securityDrafts);
 
+  const scoringBreakdown = computeDeterministicScores({
+    origin: ctx.origin,
+    pages: ctx.pages,
+    findings: allFindings,
+    psiMetrics: perfResult.metrics,
+    performanceScore: perfResult.performanceScore,
+    performanceStatus: perfResult.status,
+    performanceNotMeasuredReason: perfResult.notMeasuredReason,
+    lighthouseVersion: perfResult.lighthouseVersion,
+    robotsTxt: ctx.robotsTxt,
+  });
+
+  const scoredSummaryByCat = new Map(
+    scoringBreakdown.categories.map((c) => [c.category, c])
+  );
+  const enrichedSummaries: CategoryAnalysisSummary[] = categorySummaries.map((s) => {
+    if (s.category === "security") return s;
+    const computed = scoredSummaryByCat.get(s.category);
+    return computed
+      ? {
+          ...s,
+          status: computed.status,
+          score: computed.score,
+          notMeasuredReason: computed.notMeasuredReason ?? undefined,
+        }
+      : s;
+  });
+
   return {
     findings: allFindings,
-    categorySummaries,
+    categorySummaries: enrichedSummaries,
     linkProbes,
     imageProbes,
+    performanceMetrics: perfResult.metrics,
+    lighthouseVersion: perfResult.lighthouseVersion,
+    psiFailureOccurred: perfResult.psiFailureOccurred,
+    scoringBreakdown,
   };
 }
+
+export const runAllSiteAnalyzers = runAllPhase4Analyzers;

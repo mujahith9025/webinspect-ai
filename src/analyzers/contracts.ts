@@ -1,7 +1,7 @@
 import type { InspectionCategory } from "@/types/inspection";
 
-export const SCORING_VERSION = "ledger-v1.0.0" as const;
-export const LIGHTHOUSE_ENGINE_VERSION = "psi-v5-pending" as const;
+export const SCORING_VERSION = "ledger-v1.1.0" as const;
+export const LIGHTHOUSE_ENGINE_VERSION = "psi-v5-live" as const;
 
 export interface AnalyzerDefinition {
   id: string;

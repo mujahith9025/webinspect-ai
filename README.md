@@ -10,6 +10,13 @@ Deterministic website quality inspection ledger for SEO, performance, accessibil
 - **AI Layer**: Vercel AI SDK + AI Gateway (planned Phase 3)
 - **Inspection & Testing**: PageSpeed Insights API, `axe-core`, HTML parser, Playwright
 
+## Planning & Architecture Documentation
+
+- [Skill & Tool Inventory](docs/skill-map.md) — all 82 mounted skills mapped with real purpose, phase, overlaps, and conflicts
+- [Product Requirements Document](docs/PRD.md) — 7 personas, user stories, v1/v2/v3 scope, and success metrics
+- [System Architecture & ADRs](docs/architecture.md) — pipeline, SSRF guard, Supabase RLS schema, Hobby/Free limits & fallbacks, and CWV budgets
+- [Design Contract ("The Inspection Ledger")](docs/design-contract.md) — tokens, signature elements, screen inventory, and user journeys
+
 ## Local Development
 
 1. Copy `.env.example` to `.env.local` and populate required variables.

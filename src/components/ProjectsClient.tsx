@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { LedgerToast } from "@/components/ledger/LedgerOverlays";
 import {
@@ -21,6 +22,7 @@ export function ProjectsClient({
   userEmail: string;
   claimedCount?: number;
 }) {
+  const router = useRouter();
   const [projects, setProjects] = useState<ProjectWithAudits[]>(initialProjects);
   const [urlInput, setUrlInput] = useState("");
   const [nameInput, setNameInput] = useState("");
@@ -95,6 +97,30 @@ export function ProjectsClient({
       );
       setRenamingId(null);
       setToastMessage(`Renamed project to "${payload.project.name}".`);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleRunAudit(project: ProjectWithAudits) {
+    setBusyId(project.id);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/audits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, url: project.origin }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        setNotice({
+          code: payload.error ?? "SAVE_FAILED",
+          happened: payload.happened ?? "Could not start audit for website.",
+          nextAction: payload.nextAction ?? "Verify target URL policy and try again.",
+        });
+        return;
+      }
+      router.push(`/audit/${payload.audit.id}`);
     } finally {
       setBusyId(null);
     }
@@ -278,6 +304,13 @@ export function ProjectsClient({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <LedgerButton
+                        variant="primary"
+                        disabled={isBusy}
+                        onClick={() => handleRunAudit(proj)}
+                      >
+                        {isBusy ? "Starting..." : "Run Crawl (50p)"}
+                      </LedgerButton>
                       {!isRenaming && (
                         <LedgerButton
                           variant="secondary"
@@ -350,8 +383,13 @@ export function ProjectsClient({
                           {proj.audits.map((audit) => (
                             <tr key={audit.id}>
                               <td className="py-2.5 pr-4 font-mono-ledger">
-                                {audit.id.slice(0, 8)}
-                                {audit.is_guest ? " (GUEST)" : ""}
+                                <Link
+                                  href={`/audit/${audit.id}`}
+                                  className="underline underline-offset-4 hover:text-[var(--signal)]"
+                                >
+                                  {audit.id.slice(0, 8)}
+                                  {audit.is_guest ? " (GUEST)" : ""}
+                                </Link>
                               </td>
                               <td className="py-2.5 pr-4 font-mono-ledger uppercase">
                                 {audit.status} · {audit.progress}% ({audit.max_pages}p

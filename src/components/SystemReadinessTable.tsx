@@ -6,10 +6,7 @@ export async function SystemReadinessTable() {
   const snapshot = getSystemHealthSnapshot();
 
   return (
-    <section
-      aria-labelledby="readiness-heading"
-      className="border-t pt-6 pb-4"
-    >
+    <section aria-labelledby="readiness-heading" className="border-t pt-6 pb-4">
       <div className="flex flex-wrap items-baseline justify-between gap-4 pb-4 border-b">
         <div>
           <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">

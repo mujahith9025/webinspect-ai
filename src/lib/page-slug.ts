@@ -6,9 +6,7 @@ export function pagePathToSlug(path: string): string {
   return path.replace(/^\//, "").replaceAll("/", "--");
 }
 
-export function findSamplePageBySlug(
-  slug: string
-): CrawledPageSummary | undefined {
+export function findSamplePageBySlug(slug: string): CrawledPageSummary | undefined {
   const decoded = decodeURIComponent(slug);
   return SAMPLE_PAGES.find(
     (p) => pagePathToSlug(p.path) === decoded || p.path.replace(/^\//, "") === decoded

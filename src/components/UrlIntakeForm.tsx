@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ErrorState, LedgerButton } from "@/components/ledger/LedgerPrimitives";
-import {
-  validatePublicUrlInput,
-  type MicrocopyNotice,
-} from "@/lib/microcopy";
+import { validatePublicUrlInput, type MicrocopyNotice } from "@/lib/microcopy";
 
 interface IntakeState {
   status: "idle" | "error" | "ready";
@@ -55,12 +52,9 @@ export function UrlIntakeForm({ compact = false }: { compact?: boolean }) {
             className="w-full min-h-[44px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-3 py-2 font-mono-ledger text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
           />
           {!compact && (
-            <p
-              id="target-url-help"
-              className="mt-1.5 text-xs text-[var(--ink-muted)]"
-            >
-              Validates scheme and rejects private/local SSRF targets. Crawled
-              content is treated strictly as untrusted data.
+            <p id="target-url-help" className="mt-1.5 text-xs text-[var(--ink-muted)]">
+              Validates scheme and rejects private/local SSRF targets. Crawled content
+              is treated strictly as untrusted data.
             </p>
           )}
         </div>
@@ -72,9 +66,7 @@ export function UrlIntakeForm({ compact = false }: { compact?: boolean }) {
         </div>
       </form>
 
-      {state.status === "error" && state.notice && (
-        <ErrorState notice={state.notice} />
-      )}
+      {state.status === "error" && state.notice && <ErrorState notice={state.notice} />}
 
       {state.status === "ready" && state.normalizedUrl && (
         <div
@@ -82,12 +74,10 @@ export function UrlIntakeForm({ compact = false }: { compact?: boolean }) {
           aria-live="polite"
           className="border-l-2 border-[var(--ink)] bg-[var(--paper-elevated)] p-3.5 rounded-[2px] space-y-1.5"
         >
-          <p className="font-mono-ledger text-xs">
-            TARGET: {state.normalizedUrl}
-          </p>
+          <p className="font-mono-ledger text-xs">TARGET: {state.normalizedUrl}</p>
           <p className="text-sm">
-            URL syntax and public-host policy verified. Live crawling executes in
-            Phase 2; review the clearly labelled SAMPLE report below or inspect{" "}
+            URL syntax and public-host policy verified. Live crawling executes in Phase
+            2; review the clearly labelled SAMPLE report below or inspect{" "}
             <Link
               href="/audit"
               className="underline underline-offset-4 font-medium hover:text-[var(--signal)]"

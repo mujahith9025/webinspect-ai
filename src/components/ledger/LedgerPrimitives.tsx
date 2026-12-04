@@ -133,13 +133,7 @@ export function NotMeasuredBadge({ label = "Not measured" }: { label?: string })
   );
 }
 
-export function SampleBanner({
-  stamp,
-  meta,
-}: {
-  stamp: string;
-  meta?: string;
-}) {
+export function SampleBanner({ stamp, meta }: { stamp: string; meta?: string }) {
   return (
     <div
       role="note"
@@ -149,9 +143,7 @@ export function SampleBanner({
         {stamp}
       </span>
       {meta && (
-        <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">
-          {meta}
-        </span>
+        <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">{meta}</span>
       )}
     </div>
   );
@@ -168,12 +160,8 @@ export function EmptyState({
 }) {
   return (
     <div className="border rounded-[2px] bg-[var(--paper-elevated)] p-6 space-y-2">
-      <p className="font-mono-ledger text-xs uppercase tracking-wider">
-        {title}
-      </p>
-      <p className="text-sm text-[var(--ink-muted)] max-w-[65ch]">
-        {description}
-      </p>
+      <p className="font-mono-ledger text-xs uppercase tracking-wider">{title}</p>
+      <p className="text-sm text-[var(--ink-muted)] max-w-[65ch]">{description}</p>
       {action && <div className="pt-2">{action}</div>}
     </div>
   );

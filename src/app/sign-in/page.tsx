@@ -1,24 +1,41 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { SignInFormClient } from "@/components/SignInFormClient";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
-import { SampleBanner } from "@/components/ledger/LedgerPrimitives";
-import { LEDGER_ERRORS, LEDGER_STATE_COPY } from "@/lib/microcopy";
+import { LoadingState } from "@/components/ledger/LedgerPrimitives";
+import { getAuthenticatedUser } from "@/features/auth/session";
+import { LEDGER_ERRORS } from "@/lib/microcopy";
 
 export const metadata: Metadata = {
   title: "Sign In | WebInspect AI",
   description:
-    "Authenticate to store inspection history, compare runs over time, and create share links.",
+    "Sign in via email magic link or Google to save websites, claim guest audits, and manage reports.",
 };
 
-export default function SignInPage() {
+async function SignInSessionGate({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string; error?: string }>;
+}) {
+  const [params, user] = await Promise.all([searchParams, getAuthenticatedUser()]);
+
+  return (
+    <SignInFormClient
+      nextPath={params.next}
+      initialError={params.error}
+      signedInEmail={user?.email ?? null}
+    />
+  );
+}
+
+export default function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string; error?: string }>;
+}) {
   return (
     <LedgerShell sheetCode="SHEET 10">
       <div className="space-y-8">
-        <SampleBanner
-          stamp={LEDGER_STATE_COPY.samplePreviewBanner}
-          meta="PUBLIC INSPECTIONS STAY OPEN · ACCOUNTS UNLOCK ARCHIVE & COMPARE IN PHASE 3"
-        />
-
         <header className="border-b pb-6 space-y-2 max-w-[65ch]">
           <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
             10 // ACCOUNT SESSION
@@ -27,12 +44,14 @@ export default function SignInPage() {
             Sign in to save inspection history
           </h1>
           <p className="text-sm text-[var(--ink-muted)]">
-            {LEDGER_ERRORS.AUTH_REQUIRED.happened}{" "}
-            {LEDGER_ERRORS.AUTH_REQUIRED.nextAction}
+            {LEDGER_ERRORS.AUTH_REQUIRED.happened} Signing in after a guest audit
+            automatically claims your 10-page run.
           </p>
         </header>
 
-        <SignInFormClient />
+        <Suspense fallback={<LoadingState label="CHECKING SESSION COOKIE" rows={2} />}>
+          <SignInSessionGate searchParams={searchParams} />
+        </Suspense>
       </div>
     </LedgerShell>
   );

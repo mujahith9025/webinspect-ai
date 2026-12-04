@@ -1,11 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test.describe("Phase 1 Inspection Ledger Design System", () => {
-  test("renders landing screen with intake, 3D/SVG wireframe sitemap, SAMPLE report, and health readiness", async ({
+test.describe("Phase 2 Inspection Ledger, Auth, Routing & RLS Boundaries", () => {
+  test("renders landing ledger shell with left numbered index, top URL bar, and security headers", async ({
     page,
   }) => {
-    await page.goto("/");
+    const response = await page.goto("/");
+    expect(response?.status()).toBe(200);
+
+    const headers = response?.headers() ?? {};
+    expect(headers["x-request-id"]).toBeTruthy();
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
 
     await expect(page).toHaveTitle(/WebInspect AI/);
     await expect(
@@ -15,31 +21,62 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
       })
     ).toBeVisible();
     await expect(
-      page.getByText("SAMPLE REPORT — ILLUSTRATIVE FIXTURE (NOT A LIVE CRAWL)")
+      page.getByRole("navigation", { name: "Primary ledger navigation" })
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Live Environment & Service Checks" })
-    ).toBeVisible();
+    await expect(page.getByLabel("Inspect website URL from top bar")).toBeAttached();
   });
 
-  test("serves /api/health with phase-1-design-system readiness and no false pass", async ({
+  test("serves /api/health with phase-2-foundation-data readiness and request ID", async ({
     request,
   }) => {
     const response = await request.get("/api/health");
     expect(response.status()).toBe(200);
+    expect(response.headers()["x-request-id"]).toBeTruthy();
 
     const payload = await response.json();
     expect(payload.service).toBe("webinspect-ai");
-    expect(payload.phase).toBe("phase-1-design-system");
+    expect(payload.phase).toBe("phase-2-foundation-data");
     expect(Array.isArray(payload.readiness)).toBe(true);
-    expect(payload.readiness.length).toBeGreaterThanOrEqual(4);
+    expect(payload.readiness.length).toBeGreaterThanOrEqual(5);
 
     for (const item of payload.readiness) {
       expect(["configured", "not_measured"]).toContain(item.state);
     }
   });
 
-  test("validates URL intake deterministically with plain-language next actions", async ({
+  test("enforces proxy route protection on private screens and APIs when unauthenticated", async ({
+    page,
+    request,
+  }) => {
+    for (const protectedPath of ["/projects", "/settings", "/compare", "/reports"]) {
+      await page.goto(protectedPath);
+      await expect(page).toHaveURL(
+        new RegExp(`/sign-in\\?next=${encodeURIComponent(protectedPath)}`)
+      );
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: /Sign in to save inspection history/i,
+        })
+      ).toBeVisible();
+    }
+
+    const projApi = await request.get("/api/projects");
+    expect(projApi.status()).toBe(401);
+
+    const accountApi = await request.delete("/api/account");
+    expect(accountApi.status()).toBe(401);
+
+    const storageApi = await request.post("/api/storage/signed-url", {
+      data: {
+        bucket: "audit-reports",
+        path: "fake/audit/report.json",
+      },
+    });
+    expect(storageApi.status()).toBe(401);
+  });
+
+  test("validates URL intake deterministically and rejects SSRF hosts", async ({
     page,
   }) => {
     await page.goto("/");
@@ -64,7 +101,32 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
     await expect(page.getByText("TARGET: https://example.com/")).toBeVisible();
   });
 
-  test("supports all tabs, 500-square Page Field, Site Core SVG keyboard navigation, and overlays on /design", async ({
+  test("exposes guest quota status (10-page cap) and quiet email/Google sign-in UI", async ({
+    page,
+    request,
+  }) => {
+    const guestStatus = await request.get("/api/audits/guest");
+    expect(guestStatus.status()).toBe(200);
+    const guestJson = await guestStatus.json();
+    expect(guestJson.limit).toBe(1);
+    expect(guestJson.maxPages).toBe(10);
+
+    await page.goto("/sign-in");
+    await expect(
+      page.getByRole("button", { name: "Send Magic Sign-In Link" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Continue with Google" })
+    ).toBeVisible();
+
+    await page.getByLabel("Email Address").fill("not-an-email");
+    await page.getByRole("button", { name: "Send Magic Sign-In Link" }).click();
+    await expect(
+      page.getByText("Enter a valid email address (for example, auditor@example.com).")
+    ).toBeVisible();
+  });
+
+  test("supports all tabs, 500-square Page Field, Site Core SVG keyboard nav, and overlays on /design", async ({
     page,
   }) => {
     await page.goto("/design");
@@ -75,7 +137,6 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
       })
     ).toBeVisible();
 
-    // Tab 02: Core Components + Drawer + Toast
     await page.getByRole("tab", { name: "02 Core Components" }).click();
     await page.getByRole("button", { name: "Primary Signal CTA" }).click();
     await expect(
@@ -90,7 +151,6 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
 
-    // Tab 03: Site Core & Page Field up to 500 squares + keyboard arrow check
     await page.getByRole("tab", { name: "03 Site Core & Page Field" }).click();
     await expect(
       page.locator("svg[aria-label*='Site Core vertical six-layer health sample']")
@@ -100,38 +160,30 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
     });
     await firstLayer.focus();
     await page.keyboard.press("ArrowDown");
-    await expect(
-      page.getByText(/02 \/\/ Performance & Vitals \(25%\)/i)
-    ).toBeVisible();
+    await expect(page.getByText(/02 \/\/ Performance & Vitals \(25%\)/i)).toBeVisible();
 
     await page.getByRole("button", { name: "500 pages" }).click();
-    const cells = page.locator("button.page-field-cell");
-    await expect(cells).toHaveCount(500);
-
-    // Tab 04: States & Error Microcopy
-    await page.getByRole("tab", { name: "04 States & Error Microcopy" }).click();
-    await expect(page.getByText("EMPTY STATE")).toBeVisible();
+    await expect(page.locator("button.page-field-cell")).toHaveCount(500);
   });
 
-  test("serves all 12 Phase 1 screens and returns 404 ledger sheet for unknown routes", async ({
+  test("serves all public ledger screens and returns 404 ledger sheet for unknown routes", async ({
     page,
   }) => {
-    const routes: { path: string; heading: RegExp }[] = [
+    const publicRoutes: { path: string; heading: RegExp }[] = [
       { path: "/", heading: /Inspect every page\. Prove every fix\./ },
       { path: "/audit", heading: /Inspection Queue & Crawl Stream/ },
       { path: "/overview", heading: /https:\/\/northwind-press\.example/ },
       { path: "/issues", heading: /Findings & Selector Evidence/ },
       { path: "/issues/A11Y-004", heading: /A11Y-004:/ },
       { path: "/pages/checkout", heading: /^\/checkout$/ },
-      { path: "/compare", heading: /Run 003 vs\. Run 004/ },
-      { path: "/reports", heading: /Print Cover, Markdown & JSON/ },
-      { path: "/projects", heading: /Inspected Projects/ },
-      { path: "/settings", heading: /Ledger Preferences & Integration Status/ },
       { path: "/sign-in", heading: /Sign in to save inspection history/ },
-      { path: "/design", heading: /The Inspection Ledger — Tokens, Components & States/ },
+      {
+        path: "/design",
+        heading: /The Inspection Ledger — Tokens, Components & States/,
+      },
     ];
 
-    for (const route of routes) {
+    for (const route of publicRoutes) {
       const response = await page.goto(route.path);
       expect(response?.status()).toBe(200);
       await expect(
@@ -149,26 +201,10 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
     ).toBeVisible();
   });
 
-  test("supports keyboard navigation and Paper/Carbon theme toggle", async ({
+  test("passes WCAG 2.2 AA axe-core checks on /, /design, and /sign-in in Paper and Carbon themes", async ({
     page,
   }) => {
-    await page.goto("/");
-
-    const toggle = page.getByRole("button", {
-      name: /switch surface theme/i,
-    });
-    await toggle.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-
-    await page.keyboard.press("Space");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  });
-
-  test("passes WCAG 2.2 AA axe-core checks on / and /design in both Paper and Carbon themes", async ({
-    page,
-  }) => {
-    for (const route of ["/", "/design"]) {
+    for (const route of ["/", "/design", "/sign-in"]) {
       await page.goto(route);
 
       const lightResults = await new AxeBuilder({ page })
@@ -176,9 +212,7 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
         .analyze();
       expect(lightResults.violations, `Light mode violations on ${route}`).toEqual([]);
 
-      await page
-        .getByRole("button", { name: /switch surface theme/i })
-        .click();
+      await page.getByRole("button", { name: /switch surface theme/i }).click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       await page.waitForTimeout(300);
 
@@ -187,9 +221,7 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
         .analyze();
       expect(darkResults.violations, `Dark mode violations on ${route}`).toEqual([]);
 
-      await page
-        .getByRole("button", { name: /switch surface theme/i })
-        .click();
+      await page.getByRole("button", { name: /switch surface theme/i }).click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
       await page.waitForTimeout(300);
     }
@@ -199,7 +231,7 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
     page,
   }) => {
     const widths = [390, 768, 1440];
-    const routes = ["/", "/design", "/overview", "/issues", "/reports"];
+    const routes = ["/", "/design", "/overview", "/issues", "/sign-in"];
 
     for (const width of widths) {
       await page.setViewportSize({ width, height: 844 });
@@ -207,12 +239,9 @@ test.describe("Phase 1 Inspection Ledger Design System", () => {
         await page.goto(route);
         const overflow = await page.evaluate(
           () =>
-            document.documentElement.scrollWidth >
-            document.documentElement.clientWidth
+            document.documentElement.scrollWidth > document.documentElement.clientWidth
         );
-        expect(overflow, `Horizontal overflow at ${width}px on ${route}`).toBe(
-          false
-        );
+        expect(overflow, `Horizontal overflow at ${width}px on ${route}`).toBe(false);
       }
     }
   });

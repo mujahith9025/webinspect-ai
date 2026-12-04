@@ -15,21 +15,101 @@ function StaticWireframeSvg({ unfolded }: { unfolded: boolean }) {
         <>
           <line x1="120" y1="26" x2="50" y2="62" stroke="var(--ink)" strokeWidth="1" />
           <line x1="120" y1="26" x2="120" y2="62" stroke="var(--ink)" strokeWidth="1" />
-          <line x1="120" y1="26" x2="190" y2="62" stroke="var(--signal)" strokeWidth="1.2" />
-          <line x1="50" y1="70" x2="30" y2="104" stroke="var(--ink-muted)" strokeWidth="1" strokeDasharray="3 2" />
-          <line x1="50" y1="70" x2="72" y2="104" stroke="var(--ink-muted)" strokeWidth="1" />
-          <line x1="190" y1="70" x2="170" y2="104" stroke="var(--signal)" strokeWidth="1" />
+          <line
+            x1="120"
+            y1="26"
+            x2="190"
+            y2="62"
+            stroke="var(--signal)"
+            strokeWidth="1.2"
+          />
+          <line
+            x1="50"
+            y1="70"
+            x2="30"
+            y2="104"
+            stroke="var(--ink-muted)"
+            strokeWidth="1"
+            strokeDasharray="3 2"
+          />
+          <line
+            x1="50"
+            y1="70"
+            x2="72"
+            y2="104"
+            stroke="var(--ink-muted)"
+            strokeWidth="1"
+          />
+          <line
+            x1="190"
+            y1="70"
+            x2="170"
+            y2="104"
+            stroke="var(--signal)"
+            strokeWidth="1"
+          />
         </>
       )}
-      <rect x="96" y="10" width="48" height="18" fill="var(--paper)" stroke="var(--ink)" strokeWidth="1.2" />
+      <rect
+        x="96"
+        y="10"
+        width="48"
+        height="18"
+        fill="var(--paper)"
+        stroke="var(--ink)"
+        strokeWidth="1.2"
+      />
       {unfolded && (
         <>
-          <rect x="28" y="54" width="44" height="16" fill="var(--paper)" stroke="var(--ink)" />
-          <rect x="98" y="54" width="44" height="16" fill="var(--paper)" stroke="var(--ink)" />
-          <rect x="168" y="54" width="44" height="16" fill="var(--paper)" stroke="var(--signal)" strokeWidth="1.2" />
-          <rect x="18" y="98" width="26" height="14" fill="var(--paper)" stroke="var(--ink-muted)" />
-          <rect x="58" y="98" width="26" height="14" fill="var(--paper)" stroke="var(--ink-muted)" />
-          <rect x="156" y="98" width="28" height="14" fill="var(--paper)" stroke="var(--signal)" />
+          <rect
+            x="28"
+            y="54"
+            width="44"
+            height="16"
+            fill="var(--paper)"
+            stroke="var(--ink)"
+          />
+          <rect
+            x="98"
+            y="54"
+            width="44"
+            height="16"
+            fill="var(--paper)"
+            stroke="var(--ink)"
+          />
+          <rect
+            x="168"
+            y="54"
+            width="44"
+            height="16"
+            fill="var(--paper)"
+            stroke="var(--signal)"
+            strokeWidth="1.2"
+          />
+          <rect
+            x="18"
+            y="98"
+            width="26"
+            height="14"
+            fill="var(--paper)"
+            stroke="var(--ink-muted)"
+          />
+          <rect
+            x="58"
+            y="98"
+            width="26"
+            height="14"
+            fill="var(--paper)"
+            stroke="var(--ink-muted)"
+          />
+          <rect
+            x="156"
+            y="98"
+            width="28"
+            height="14"
+            fill="var(--paper)"
+            stroke="var(--signal)"
+          />
         </>
       )}
     </svg>
@@ -38,9 +118,7 @@ function StaticWireframeSvg({ unfolded }: { unfolded: boolean }) {
 
 const LazyWireframe3D = dynamic(
   () =>
-    import("@/components/WireframeSitemap3D").then(
-      (mod) => mod.WireframeSitemapCanvas
-    ),
+    import("@/components/WireframeSitemap3D").then((mod) => mod.WireframeSitemapCanvas),
   {
     ssr: false,
     loading: () => <StaticWireframeSvg unfolded={true} />,
@@ -71,11 +149,7 @@ function getWebGlEligible(): boolean {
 }
 
 export function WireframeSitemap() {
-  const canRun3D = useSyncExternalStore(
-    subscribeNoop,
-    getWebGlEligible,
-    () => false
-  );
+  const canRun3D = useSyncExternalStore(subscribeNoop, getWebGlEligible, () => false);
   const [preferStatic, setPreferStatic] = useState(false);
   const [unfolded, setUnfolded] = useState(true);
 
@@ -114,8 +188,7 @@ export function WireframeSitemap() {
       )}
 
       <p className="font-mono-ledger text-[11px] text-[var(--ink-muted)]">
-        Auto-falls back to static SVG on reduced-motion, Save-Data, or low-core
-        devices.
+        Auto-falls back to static SVG on reduced-motion, Save-Data, or low-core devices.
       </p>
     </div>
   );

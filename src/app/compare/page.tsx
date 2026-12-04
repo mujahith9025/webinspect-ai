@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  LedgerTable,
-  type LedgerColumn,
-} from "@/components/ledger/LedgerDataDisplay";
+import { LedgerTable, type LedgerColumn } from "@/components/ledger/LedgerDataDisplay";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
 import {
   NotMeasuredBadge,
@@ -35,9 +32,7 @@ const COMPARE_COLUMNS: LedgerColumn<CompareRow>[] = [
     key: "weight",
     header: "Weight",
     align: "right",
-    render: (row) => (
-      <span className="font-mono-ledger text-xs">{row.weight}%</span>
-    ),
+    render: (row) => <span className="font-mono-ledger text-xs">{row.weight}%</span>,
   },
   {
     key: "baseline",
@@ -56,9 +51,7 @@ const COMPARE_COLUMNS: LedgerColumn<CompareRow>[] = [
     align: "right",
     render: (row) =>
       row.current !== null ? (
-        <span className="ledger-numeral text-sm font-semibold">
-          {row.current}/100
-        </span>
+        <span className="ledger-numeral text-sm font-semibold">{row.current}/100</span>
       ) : (
         <NotMeasuredBadge />
       ),
@@ -70,9 +63,7 @@ const COMPARE_COLUMNS: LedgerColumn<CompareRow>[] = [
     render: (row) => {
       if (row.baseline === null || row.current === null) {
         return (
-          <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">
-            —
-          </span>
+          <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">—</span>
         );
       }
       const delta = row.current - row.baseline;
@@ -111,9 +102,12 @@ export default function ComparePage() {
               Run 003 vs. Run 004
             </h1>
             <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
-              Composite Site Core moved from <span className="ledger-numeral font-semibold text-[var(--ink)]">74</span> to{" "}
+              Composite Site Core moved from{" "}
+              <span className="ledger-numeral font-semibold text-[var(--ink)]">74</span>{" "}
+              to{" "}
               <span className="ledger-numeral font-semibold text-[var(--ink)]">78</span>{" "}
-              (+4), while Accessibility regressed by 6 points due to an unlabelled submit button in checkout.
+              (+4), while Accessibility regressed by 6 points due to an unlabelled
+              submit button in checkout.
             </p>
           </div>
 

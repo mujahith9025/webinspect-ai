@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  EvidenceBlock,
-  MarginNote,
-} from "@/components/ledger/LedgerDataDisplay";
+import { EvidenceBlock, MarginNote } from "@/components/ledger/LedgerDataDisplay";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
 import {
   EmptyState,
@@ -52,8 +49,14 @@ export default async function PageDetailRoute({
           meta={`${page.url} · HTTP ${page.httpStatus ?? "N/A"}`}
         />
 
-        <nav aria-label="Breadcrumb" className="font-mono-ledger text-xs text-[var(--ink-muted)]">
-          <Link href="/overview" className="underline underline-offset-4 hover:text-[var(--ink)]">
+        <nav
+          aria-label="Breadcrumb"
+          className="font-mono-ledger text-xs text-[var(--ink-muted)]"
+        >
+          <Link
+            href="/overview"
+            className="underline underline-offset-4 hover:text-[var(--ink)]"
+          >
             Overview
           </Link>{" "}
           / <span>{page.path}</span>
@@ -77,8 +80,7 @@ export default async function PageDetailRoute({
               <NotMeasuredBadge label={page.status.replace("_", " ").toUpperCase()} />
             ) : (
               <span className="border px-2.5 py-1 font-mono-ledger text-xs uppercase">
-                STATUS: {page.status.toUpperCase()} · HTTP{" "}
-                {page.httpStatus ?? "—"}
+                STATUS: {page.status.toUpperCase()} · HTTP {page.httpStatus ?? "—"}
               </span>
             )}
             <Link
@@ -201,7 +203,10 @@ export default async function PageDetailRoute({
           )}
         </section>
 
-        <section aria-labelledby="adjacent-routes-heading" className="border-t pt-6 space-y-3">
+        <section
+          aria-labelledby="adjacent-routes-heading"
+          className="border-t pt-6 space-y-3"
+        >
           <h2
             id="adjacent-routes-heading"
             className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"

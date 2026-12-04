@@ -16,8 +16,9 @@ export const SAMPLE_FINDINGS: Finding[] = [
     effort: "quick",
     pageUrl: `${SAMPLE_ORIGIN}/checkout`,
     selector: "form#order-form button.icon-submit",
-    snippet: '<button class="icon-submit" type="submit"><svg width="16" height="16"/></button>',
-    evidence: "Interactive <button> has empty accessible name (computed name: \"\").",
+    snippet:
+      '<button class="icon-submit" type="submit"><svg width="16" height="16"/></button>',
+    evidence: 'Interactive <button> has empty accessible name (computed name: "").',
     whyItMatters:
       "Screen-reader and voice-control users hear only 'button' with no action label, blocking checkout completion.",
     howToFix:
@@ -25,7 +26,8 @@ export const SAMPLE_FINDINGS: Finding[] = [
     codePatch: {
       language: "html",
       before: '<button class="icon-submit" type="submit"><svg/></button>',
-      after: '<button class="icon-submit" type="submit" aria-label="Complete order"><svg aria-hidden="true"/></button>',
+      after:
+        '<button class="icon-submit" type="submit" aria-label="Complete order"><svg aria-hidden="true"/></button>',
     },
   },
   {
@@ -36,16 +38,20 @@ export const SAMPLE_FINDINGS: Finding[] = [
     effort: "quick",
     pageUrl: `${SAMPLE_ORIGIN}/catalog/field-manuals`,
     selector: 'head > link[rel="canonical"]',
-    snippet: '<link rel="canonical" href="http://localhost:3000/catalog/field-manuals">',
-    evidence: "Canonical link points to localhost instead of the public production origin.",
+    snippet:
+      '<link rel="canonical" href="http://localhost:3000/catalog/field-manuals">',
+    evidence:
+      "Canonical link points to localhost instead of the public production origin.",
     whyItMatters:
       "Search crawlers may de-index or misattribute canonical signals when canonical URLs point to non-routable hosts.",
     howToFix:
       "Generate canonical href values from NEXT_PUBLIC_SITE_URL or the verified request origin.",
     codePatch: {
       language: "html",
-      before: '<link rel="canonical" href="http://localhost:3000/catalog/field-manuals">',
-      after: '<link rel="canonical" href="https://northwind-press.example/catalog/field-manuals">',
+      before:
+        '<link rel="canonical" href="http://localhost:3000/catalog/field-manuals">',
+      after:
+        '<link rel="canonical" href="https://northwind-press.example/catalog/field-manuals">',
     },
   },
   {
@@ -65,7 +71,8 @@ export const SAMPLE_FINDINGS: Finding[] = [
     codePatch: {
       language: "html",
       before: '<img src="/media/cover-raw.png" width="1600" height="900">',
-      after: '<img src="/media/cover-raw.avif" width="1600" height="900" fetchpriority="high" decoding="async">',
+      after:
+        '<img src="/media/cover-raw.avif" width="1600" height="900" fetchpriority="high" decoding="async">',
     },
   },
   {
@@ -92,7 +99,8 @@ export const SAMPLE_FINDINGS: Finding[] = [
     pageUrl: `${SAMPLE_ORIGIN}/catalog`,
     selector: "ul.edition-grid li:nth-child(3) > img",
     snippet: '<img src="/media/monograph-03.webp">',
-    evidence: "Image element is missing alt attribute and explicit width/height attributes.",
+    evidence:
+      "Image element is missing alt attribute and explicit width/height attributes.",
     whyItMatters:
       "Missing dimensions trigger Cumulative Layout Shift during load, and missing alt blocks non-visual comprehension.",
     howToFix:
@@ -107,7 +115,8 @@ export const SAMPLE_FINDINGS: Finding[] = [
     pageUrl: `${SAMPLE_ORIGIN}/pricing`,
     selector: "head > title",
     snippet: "<title>Northwind Press</title>",
-    evidence: "Title matches homepage title verbatim across 4 distinct routes (15 chars).",
+    evidence:
+      "Title matches homepage title verbatim across 4 distinct routes (15 chars).",
     whyItMatters:
       "Duplicate page titles reduce search snippet clarity and make browser tabs indistinguishable.",
     howToFix:
@@ -122,7 +131,8 @@ export const SAMPLE_FINDINGS: Finding[] = [
     pageUrl: `${SAMPLE_ORIGIN}/docs/print-spec`,
     selector: "article.spec-body > h4.subhead",
     snippet: '<h4 class="subhead">Paper stock tolerances</h4>',
-    evidence: "Heading level jumps directly from <h1> to <h4> without intermediate <h2>/<h3>.",
+    evidence:
+      "Heading level jumps directly from <h1> to <h4> without intermediate <h2>/<h3>.",
     whyItMatters:
       "Screen-reader heading navigation relies on sequential hierarchy to understand document structure.",
     howToFix:
@@ -137,7 +147,8 @@ export const SAMPLE_FINDINGS: Finding[] = [
     pageUrl: `${SAMPLE_ORIGIN}/about`,
     selector: 'footer a[href^="https://press-partner"]',
     snippet: '<a href="https://press-partner.example/spec">Click here</a>',
-    evidence: "Generic anchor text ('Click here') provides no destination context out of flow.",
+    evidence:
+      "Generic anchor text ('Click here') provides no destination context out of flow.",
     whyItMatters:
       "Link lists scanned by assistive tech become ambiguous when anchors say 'Click here' or 'Read more'.",
     howToFix:
@@ -145,7 +156,11 @@ export const SAMPLE_FINDINGS: Finding[] = [
   },
 ];
 
-const SAMPLE_PATHS: readonly { path: string; status: PageCrawlStatus; http: number | null }[] = [
+const SAMPLE_PATHS: readonly {
+  path: string;
+  status: PageCrawlStatus;
+  http: number | null;
+}[] = [
   { path: "/", status: "passed", http: 200 },
   { path: "/catalog", status: "warnings", http: 200 },
   { path: "/catalog/field-manuals", status: "critical", http: 200 },
@@ -314,10 +329,46 @@ export const SAMPLE_PROJECTS = [
 ] as const;
 
 export const SAMPLE_COMPARE_BASELINES = [
-  { category: "SEO & Indexability", weight: 25, baseline: 76, current: 84, status: "measured" as const },
-  { category: "Performance & Vitals", weight: 25, baseline: 64, current: 72, status: "measured" as const },
-  { category: "Accessibility (WCAG 2.2 AA)", weight: 20, baseline: 74, current: 68, status: "measured" as const },
-  { category: "Link Integrity", weight: 10, baseline: 82, current: 82, status: "measured" as const },
-  { category: "Media & Alt Coverage", weight: 10, baseline: 70, current: 76, status: "measured" as const },
-  { category: "Content & Structure", weight: 10, baseline: null, current: null, status: "not_measured" as const },
+  {
+    category: "SEO & Indexability",
+    weight: 25,
+    baseline: 76,
+    current: 84,
+    status: "measured" as const,
+  },
+  {
+    category: "Performance & Vitals",
+    weight: 25,
+    baseline: 64,
+    current: 72,
+    status: "measured" as const,
+  },
+  {
+    category: "Accessibility (WCAG 2.2 AA)",
+    weight: 20,
+    baseline: 74,
+    current: 68,
+    status: "measured" as const,
+  },
+  {
+    category: "Link Integrity",
+    weight: 10,
+    baseline: 82,
+    current: 82,
+    status: "measured" as const,
+  },
+  {
+    category: "Media & Alt Coverage",
+    weight: 10,
+    baseline: 70,
+    current: 76,
+    status: "measured" as const,
+  },
+  {
+    category: "Content & Structure",
+    weight: 10,
+    baseline: null,
+    current: null,
+    status: "not_measured" as const,
+  },
 ] as const;

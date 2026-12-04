@@ -60,7 +60,9 @@ export function DesignShowcaseClient() {
     {
       key: "token",
       header: "Token",
-      render: (r) => <span className="font-mono-ledger text-xs font-medium">{r.name}</span>,
+      render: (r) => (
+        <span className="font-mono-ledger text-xs font-medium">{r.name}</span>
+      ),
     },
     {
       key: "light",
@@ -107,9 +109,8 @@ export function DesignShowcaseClient() {
           The Inspection Ledger — Tokens, Components &amp; States
         </h1>
         <p className="text-sm text-[var(--ink-muted)] max-w-[65ch]">
-          Living component and accessibility verification route. Toggle Paper /
-          Carbon in the header to audit light and dark parity across every
-          state.
+          Living component and accessibility verification route. Toggle Paper / Carbon
+          in the header to audit light and dark parity across every state.
         </p>
       </div>
 
@@ -153,10 +154,17 @@ export function DesignShowcaseClient() {
                     <h2 className="text-lg font-semibold">4px Spacing Scale</h2>
                     <div className="border-t border-b divide-y">
                       {LEDGER_SPACING_TOKENS.map((s) => (
-                        <div key={s.token} className="py-2 flex items-center justify-between gap-3 text-xs">
+                        <div
+                          key={s.token}
+                          className="py-2 flex items-center justify-between gap-3 text-xs"
+                        >
                           <span className="font-mono-ledger">{s.token}</span>
-                          <span className="font-mono-ledger font-semibold">{s.value}</span>
-                          <span className="text-[var(--ink-muted)] text-right">{s.use}</span>
+                          <span className="font-mono-ledger font-semibold">
+                            {s.value}
+                          </span>
+                          <span className="text-[var(--ink-muted)] text-right">
+                            {s.use}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -166,17 +174,29 @@ export function DesignShowcaseClient() {
                     <h2 className="text-lg font-semibold">Type &amp; Motion Tokens</h2>
                     <div className="border-t border-b divide-y">
                       {LEDGER_TYPE_TOKENS.map((t) => (
-                        <div key={t.token} className="py-2 flex items-baseline justify-between gap-3 text-xs">
+                        <div
+                          key={t.token}
+                          className="py-2 flex items-baseline justify-between gap-3 text-xs"
+                        >
                           <span className="font-mono-ledger">{t.token}</span>
-                          <span className="font-mono-ledger text-[var(--ink-muted)]">{t.font}</span>
+                          <span className="font-mono-ledger text-[var(--ink-muted)]">
+                            {t.font}
+                          </span>
                           <span className="text-right">{t.size}</span>
                         </div>
                       ))}
                       {LEDGER_MOTION_TOKENS.map((m) => (
-                        <div key={m.token} className="py-2 flex items-baseline justify-between gap-3 text-xs">
+                        <div
+                          key={m.token}
+                          className="py-2 flex items-baseline justify-between gap-3 text-xs"
+                        >
                           <span className="font-mono-ledger">{m.token}</span>
-                          <span className="font-mono-ledger font-semibold">{m.value}</span>
-                          <span className="text-[var(--ink-muted)] text-right">{m.use}</span>
+                          <span className="font-mono-ledger font-semibold">
+                            {m.value}
+                          </span>
+                          <span className="text-[var(--ink-muted)] text-right">
+                            {m.use}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -191,12 +211,17 @@ export function DesignShowcaseClient() {
             content: (
               <div className="space-y-8">
                 <section className="space-y-3">
-                  <h2 className="text-lg font-semibold">Buttons &amp; Severity Marks</h2>
+                  <h2 className="text-lg font-semibold">
+                    Buttons &amp; Severity Marks
+                  </h2>
                   <div className="flex flex-wrap items-center gap-3">
                     <LedgerButton variant="primary" onClick={() => setToastOpen(true)}>
                       Primary Signal CTA
                     </LedgerButton>
-                    <LedgerButton variant="secondary" onClick={() => setDrawerOpen(true)}>
+                    <LedgerButton
+                      variant="secondary"
+                      onClick={() => setDrawerOpen(true)}
+                    >
                       Open Detail Drawer
                     </LedgerButton>
                     <LedgerButton variant="ghost">Quiet Rule Action</LedgerButton>
@@ -225,7 +250,9 @@ export function DesignShowcaseClient() {
                 </section>
 
                 <section className="space-y-3">
-                  <h2 className="text-lg font-semibold">Filter Bar &amp; Finding Row</h2>
+                  <h2 className="text-lg font-semibold">
+                    Filter Bar &amp; Finding Row
+                  </h2>
                   <FilterBar
                     search={search}
                     onSearchChange={setSearch}
@@ -314,7 +341,9 @@ export function DesignShowcaseClient() {
                 <EmptyState
                   title="EMPTY STATE"
                   description={LEDGER_STATE_COPY.emptyIdle}
-                  action={<LedgerButton variant="primary">Run First Audit</LedgerButton>}
+                  action={
+                    <LedgerButton variant="primary">Run First Audit</LedgerButton>
+                  }
                 />
                 <LoadingState label={LEDGER_STATE_COPY.loadingLedger} rows={3} />
                 <PartialState

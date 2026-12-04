@@ -10,10 +10,7 @@ import {
   FindingRow,
   MarginNote,
 } from "@/components/ledger/LedgerDataDisplay";
-import {
-  LedgerDrawer,
-  LedgerToast,
-} from "@/components/ledger/LedgerOverlays";
+import { LedgerDrawer, LedgerToast } from "@/components/ledger/LedgerOverlays";
 import {
   EmptyState,
   LedgerButton,
@@ -72,9 +69,7 @@ export function InspectionLedgerWorkspace({
     filteredFindings[0] ??
     run.findings[0];
 
-  const measuredCount = run.categories.filter(
-    (c) => c.status === "measured"
-  ).length;
+  const measuredCount = run.categories.filter((c) => c.status === "measured").length;
 
   return (
     <div className="space-y-8">
@@ -111,15 +106,16 @@ export function InspectionLedgerWorkspace({
             onSelectPath={(path) => {
               setSelectedPath(path);
               setToastMessage(
-                path
-                  ? `Filtered findings to route ${path}.`
-                  : "Cleared route filter."
+                path ? `Filtered findings to route ${path}.` : "Cleared route filter."
               );
             }}
           />
 
           {/* Ranked Findings Ledger */}
-          <section aria-labelledby="findings-heading" className="border-t pt-6 space-y-4">
+          <section
+            aria-labelledby="findings-heading"
+            className="border-t pt-6 space-y-4"
+          >
             <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b">
               <div>
                 <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
@@ -240,10 +236,7 @@ export function InspectionLedgerWorkspace({
                 >
                   Open Finding Detail
                 </Link>
-                <LedgerButton
-                  variant="ghost"
-                  onClick={() => setDrawerOpen(true)}
-                >
+                <LedgerButton variant="ghost" onClick={() => setDrawerOpen(true)}>
                   Open Drawer
                 </LedgerButton>
               </div>

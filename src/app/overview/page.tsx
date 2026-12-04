@@ -2,14 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { InspectionLedgerWorkspace } from "@/components/InspectionLedgerWorkspace";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
-import {
-  LedgerTable,
-  type LedgerColumn,
-} from "@/components/ledger/LedgerDataDisplay";
-import {
-  NotMeasuredBadge,
-  SampleBanner,
-} from "@/components/ledger/LedgerPrimitives";
+import { LedgerTable, type LedgerColumn } from "@/components/ledger/LedgerDataDisplay";
+import { NotMeasuredBadge, SampleBanner } from "@/components/ledger/LedgerPrimitives";
 import { LEDGER_STATE_COPY } from "@/lib/microcopy";
 import { SAMPLE_INSPECTION_RUN } from "@/lib/sample-report";
 import type { CategoryScore } from "@/types/inspection";
@@ -39,9 +33,7 @@ const CATEGORY_COLUMNS: LedgerColumn<CategoryScore>[] = [
     key: "weight",
     header: "Weight",
     align: "right",
-    render: (row) => (
-      <span className="font-mono-ledger text-xs">{row.weight}%</span>
-    ),
+    render: (row) => <span className="font-mono-ledger text-xs">{row.weight}%</span>,
   },
   {
     key: "status",
@@ -71,8 +63,8 @@ const CATEGORY_COLUMNS: LedgerColumn<CategoryScore>[] = [
     align: "right",
     render: (row) => (
       <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">
-        {row.findingCounts.critical}/{row.findingCounts.high}/
-        {row.findingCounts.medium}/{row.findingCounts.low}
+        {row.findingCounts.critical}/{row.findingCounts.high}/{row.findingCounts.medium}
+        /{row.findingCounts.low}
       </span>
     ),
   },
@@ -103,8 +95,8 @@ export default function OverviewPage() {
             </h1>
             <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
               Composite inspection sheet weighting SEO (25%), Performance (25%),
-              Accessibility (20%), Link Integrity (10%), Media &amp; Alt (10%),
-              and Content (10%). Unmeasured checks never read as passed.
+              Accessibility (20%), Link Integrity (10%), Media &amp; Alt (10%), and
+              Content (10%). Unmeasured checks never read as passed.
             </p>
           </div>
 
@@ -154,10 +146,7 @@ export default function OverviewPage() {
           />
         </section>
 
-        <InspectionLedgerWorkspace
-          run={SAMPLE_INSPECTION_RUN}
-          showBanner={false}
-        />
+        <InspectionLedgerWorkspace run={SAMPLE_INSPECTION_RUN} showBanner={false} />
       </div>
     </LedgerShell>
   );

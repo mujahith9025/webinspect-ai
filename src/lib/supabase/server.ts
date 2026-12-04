@@ -2,17 +2,15 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabasePublicEnv } from "@/lib/env";
 
-export async function createClient() {
-  const env = getSupabasePublicEnv();
-  if (!env) {
-    throw new Error(
-      "Supabase public environment variables are not configured."
-    );
+export async function createSupabaseServerClient() {
+  const publicEnv = getSupabasePublicEnv();
+  if (!publicEnv) {
+    return null;
   }
 
   const cookieStore = await cookies();
 
-  return createServerClient(env.url, env.publishableKey, {
+  return createServerClient(publicEnv.url, publicEnv.publishableKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -23,7 +21,7 @@ export async function createClient() {
             cookieStore.set(name, value, options);
           });
         } catch {
-          // Server Components cannot set cookies; proxy.ts refreshes sessions.
+          // Server Components cannot set cookies directly; proxy handles session refresh.
         }
       },
     },

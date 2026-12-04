@@ -138,8 +138,8 @@ export function PageField({
             No crawl executed yet — 0 squares populated
           </p>
           <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
-            Squares populate live as pages are fetched and verified during an
-            inspection run. Unreachable or blocked checks always register as{" "}
+            Squares populate live as pages are fetched and verified during an inspection
+            run. Unreachable or blocked checks always register as{" "}
             <span className="font-mono-ledger">not measured</span>.
           </p>
         </div>

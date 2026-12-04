@@ -33,12 +33,14 @@ export const LEDGER_ERRORS: Record<ErrorCode, MicrocopyNotice> = {
   TARGET_BLOCKED_SSRF: {
     code: "TARGET_BLOCKED_SSRF",
     happened: "This address points to a local, private, or reserved network host.",
-    nextAction: "Enter a publicly reachable domain name (for example, https://example.com).",
+    nextAction:
+      "Enter a publicly reachable domain name (for example, https://example.com).",
   },
   INVALID_URL_SYNTAX: {
     code: "INVALID_URL_SYNTAX",
     happened: "The URL syntax could not be parsed as a public domain.",
-    nextAction: "Check for typos in the host name (e.g., https://example.com) and try again.",
+    nextAction:
+      "Check for typos in the host name (e.g., https://example.com) and try again.",
   },
   TARGET_UNREACHABLE: {
     code: "TARGET_UNREACHABLE",
@@ -48,22 +50,27 @@ export const LEDGER_ERRORS: Record<ErrorCode, MicrocopyNotice> = {
   CRAWL_DISALLOWED: {
     code: "CRAWL_DISALLOWED",
     happened: "The target disallowed automated crawling via robots.txt or HTTP 403.",
-    nextAction: "Uninspected routes remain marked Not measured; inspect public routes or permit WebInspectAI.",
+    nextAction:
+      "Uninspected routes remain marked Not measured; inspect public routes or permit WebInspectAI.",
   },
   PSI_NOT_MEASURED: {
     code: "PSI_NOT_MEASURED",
     happened: "PageSpeed Insights telemetry could not be retrieved.",
-    nextAction: "Performance is recorded as Not measured; wait a few minutes and retry.",
+    nextAction:
+      "Performance is recorded as Not measured; wait a few minutes and retry.",
   },
   SANDBOX_NOT_MEASURED: {
     code: "SANDBOX_NOT_MEASURED",
-    happened: "Browser rendering quota is paused, so rendered DOM checks could not run.",
-    nextAction: "Static HTML checks completed; browser-dependent rules stay marked Not measured.",
+    happened:
+      "Browser rendering quota is paused, so rendered DOM checks could not run.",
+    nextAction:
+      "Static HTML checks completed; browser-dependent rules stay marked Not measured.",
   },
   AI_SYNTHESIS_NOT_MEASURED: {
     code: "AI_SYNTHESIS_NOT_MEASURED",
     happened: "AI explanation synthesis is unavailable or hit a credit/rate limit.",
-    nextAction: "Deterministic scores and rule instructions remain intact; click Retry AI Synthesis later.",
+    nextAction:
+      "Deterministic scores and rule instructions remain intact; click Retry AI Synthesis later.",
   },
   RATE_LIMIT_REACHED: {
     code: "RATE_LIMIT_REACHED",
@@ -72,8 +79,10 @@ export const LEDGER_ERRORS: Record<ErrorCode, MicrocopyNotice> = {
   },
   AUTH_REQUIRED: {
     code: "AUTH_REQUIRED",
-    happened: "Saving history, comparing runs, and creating share links require an account session.",
-    nextAction: "Sign in with your email on /sign-in, or continue reading the public sample ledger.",
+    happened:
+      "Saving history, comparing runs, and creating share links require an account session.",
+    nextAction:
+      "Sign in with your email on /sign-in, or continue reading the public sample ledger.",
   },
   SAVE_FAILED: {
     code: "SAVE_FAILED",
@@ -99,9 +108,9 @@ export const LEDGER_STATE_COPY = {
     "Partial inspection complete — unexecuted layers remain marked Not measured.",
 } as const;
 
-export function validatePublicUrlInput(raw: string):
-  | { ok: true; normalizedUrl: string }
-  | { ok: false; notice: MicrocopyNotice } {
+export function validatePublicUrlInput(
+  raw: string
+): { ok: true; normalizedUrl: string } | { ok: false; notice: MicrocopyNotice } {
   const trimmed = raw.trim();
   if (!trimmed) {
     return { ok: false, notice: LEDGER_ERRORS.URL_REQUIRED };

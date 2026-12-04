@@ -178,6 +178,24 @@ export interface PersistedFindingRow {
     before: string;
     after: string;
   } | null;
+  status?: "open" | "fixed" | "ignored";
+  status_reason?: string | null;
+  status_updated_at?: string | null;
+  verified_at?: string | null;
+  verify_outcome?: "passed" | "still_failing" | "not_measured" | "error" | null;
+  verify_detail?: string | null;
+  comment_count?: number;
+  created_at: string;
+}
+
+export interface PersistedFindingCommentRow {
+  id: string;
+  finding_id: string;
+  audit_id: string;
+  user_id: string | null;
+  guest_token_hash: string | null;
+  author_label: string;
+  body: string;
   created_at: string;
 }
 
@@ -397,6 +415,15 @@ export interface AuditPersistenceStore {
   ): Promise<PersistedPerformanceMetricRow[]>;
   listPerformanceMetrics?(auditId: string): Promise<PersistedPerformanceMetricRow[]>;
   getPsiCacheStore?(): PsiCacheStore;
+  listLinks?(auditId: string): Promise<PersistedLinkRow[]>;
+  listImages?(auditId: string): Promise<PersistedImageRow[]>;
+  listCommentsForAudit?(auditId: string): Promise<PersistedFindingCommentRow[]>;
+  listAuditsForIdentity?(identity: {
+    userId: string | null;
+    guestTokenHash: string | null;
+    projectId?: string | null;
+    targetUrl?: string | null;
+  }): Promise<AuditRecord[]>;
   uploadScreenshot?(params: {
     auditId: string;
     userId: string | null;
@@ -1428,6 +1455,61 @@ export function createSupabaseAuditStore(
           );
         },
       };
+    },
+
+    async listLinks(auditId) {
+      const { data, error } = await adminClient
+        .from("links")
+        .select("*")
+        .eq("audit_id", auditId)
+        .order("created_at", { ascending: true });
+      if (error || !data) return [];
+      return data as PersistedLinkRow[];
+    },
+
+    async listImages(auditId) {
+      const { data, error } = await adminClient
+        .from("images")
+        .select("*")
+        .eq("audit_id", auditId)
+        .order("created_at", { ascending: true });
+      if (error || !data) return [];
+      return data as PersistedImageRow[];
+    },
+
+    async listCommentsForAudit(auditId) {
+      const { data, error } = await adminClient
+        .from("finding_comments")
+        .select("*")
+        .eq("audit_id", auditId)
+        .order("created_at", { ascending: true });
+      if (error || !data) return [];
+      return data as PersistedFindingCommentRow[];
+    },
+
+    async listAuditsForIdentity(identity) {
+      if (!identity.userId && !identity.guestTokenHash) return [];
+      let query = adminClient
+        .from("audits")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(30);
+
+      if (identity.userId) {
+        query = query.eq("user_id", identity.userId);
+      } else if (identity.guestTokenHash) {
+        query = query.eq("guest_token_hash", identity.guestTokenHash);
+      }
+
+      if (identity.projectId) {
+        query = query.eq("project_id", identity.projectId);
+      } else if (identity.targetUrl) {
+        query = query.eq("target_url", identity.targetUrl);
+      }
+
+      const { data, error } = await query;
+      if (error || !data) return [];
+      return data as AuditRecord[];
     },
   };
 }

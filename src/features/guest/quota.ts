@@ -128,6 +128,8 @@ export async function claimGuestDataForUser(
     "images",
     "findings",
     "scores",
+    "performance_metrics",
+    "finding_comments",
     "ai_explanations",
     "reports",
   ] as const;

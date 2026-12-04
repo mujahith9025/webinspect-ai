@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { LedgerWordmark } from "@/components/ledger/LedgerPrimitives";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 import { validatePublicUrlInput } from "@/lib/microcopy";
 
 const INDEX_SECTIONS = [
@@ -13,12 +14,13 @@ const INDEX_SECTIONS = [
   { code: "03", href: "/overview", label: "Overview" },
   { code: "04", href: "/issues", label: "Issues" },
   { code: "05", href: "/rules", label: "Rule Library" },
-  { code: "06", href: "/compare", label: "Compare" },
-  { code: "07", href: "/reports", label: "Reports" },
-  { code: "08", href: "/projects", label: "Projects" },
-  { code: "09", href: "/settings", label: "Settings" },
-  { code: "10", href: "/design", label: "Design" },
-  { code: "11", href: "/sign-in", label: "Sign in" },
+  { code: "06", href: "/history", label: "History" },
+  { code: "07", href: "/compare", label: "Compare" },
+  { code: "08", href: "/reports", label: "Reports" },
+  { code: "09", href: "/projects", label: "Projects" },
+  { code: "10", href: "/settings", label: "Settings" },
+  { code: "11", href: "/design", label: "Design" },
+  { code: "12", href: "/sign-in", label: "Sign in" },
 ] as const;
 
 export function LedgerShell({
@@ -30,6 +32,7 @@ export function LedgerShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { viewMode, toggleViewMode, setCommandOpen } = useWorkspaceView();
   const [menuOpen, setMenuOpen] = useState(false);
   const [topUrl, setTopUrl] = useState("");
   const [topError, setTopError] = useState<string | null>(null);
@@ -87,6 +90,26 @@ export function LedgerShell({
           </form>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[38px] px-2.5 border border-[var(--rule)] hover:border-[var(--ink)] rounded-[2px] font-mono-ledger text-xs bg-[var(--paper)] hover:bg-[var(--paper-elevated)] cursor-pointer"
+            >
+              <span>Search</span>
+              <span className="sr-only">command palette</span>
+              <kbd className="text-[10px] text-[var(--ink-muted)] border px-1 rounded-[2px]">
+                ⌘K
+              </kbd>
+            </button>
+            <button
+              type="button"
+              onClick={toggleViewMode}
+              aria-pressed={viewMode === "developer"}
+              className="min-h-[38px] px-2.5 border border-[var(--rule)] hover:border-[var(--ink)] rounded-[2px] font-mono-ledger text-xs uppercase bg-[var(--paper)] hover:bg-[var(--paper-elevated)] cursor-pointer"
+            >
+              <span>{viewMode === "developer" ? "Dev View" : "Simple View"}</span>
+              <span className="sr-only"> — switch workspace view mode</span>
+            </button>
             <ThemeToggle />
             <button
               type="button"

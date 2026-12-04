@@ -245,14 +245,19 @@ test.describe("Phase 4 Rule Library, Six Live Ledger Lines & Evidence UI", () =>
         page.getByText(/Basic Security Hygiene \(Passive Header Checks\)/i)
       ).toBeVisible();
 
-      // Expand Accessibility findings and select one with bounding-box screenshot highlight
-      const a11yInspectBtn = page
-        .locator("button")
-        .filter({ hasText: /Inspect \(/ })
-        .nth(1);
-      await a11yInspectBtn.click();
+      // Expand Accessibility findings and select A11Y-004 with <mark> snippet highlight & bounding-box screenshot
+      const a11yLine = page
+        .locator("div.p-4")
+        .filter({ hasText: "03Accessibility (WCAG 2.2 AA)" })
+        .first();
+      const a11yInspectBtn = a11yLine.getByRole("button", { name: /Inspect \(/ });
+      if ((await a11yInspectBtn.count()) > 0) {
+        await a11yInspectBtn.click();
+      }
       await page
-        .getByRole("button", { name: /Show Proof/i })
+        .locator("div")
+        .filter({ hasText: "A11Y-004" })
+        .getByRole("button", { name: "Show Proof" })
         .first()
         .click();
 

@@ -92,12 +92,34 @@ export const SITE_CORE_LAYERS: readonly CategoryWeightSpec[] = [
   },
 ] as const;
 
+export type FindingResolutionStatus = "open" | "fixed" | "ignored";
+
+export type FindingVerifyOutcome =
+  "passed" | "still_failing" | "not_measured" | "error";
+
+export interface FindingCommentRecord {
+  id: string;
+  findingId: string;
+  auditId: string;
+  authorLabel: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface Finding {
+  id?: string;
   ruleId: string;
   category: FindingCategory;
   severity: ExtendedFindingSeverity;
   confidence: FindingConfidence;
   effort: FindingEffort;
+  status?: FindingResolutionStatus;
+  statusReason?: string | null;
+  statusUpdatedAt?: string | null;
+  verifiedAt?: string | null;
+  verifyOutcome?: FindingVerifyOutcome | null;
+  verifyDetail?: string | null;
+  commentCount?: number;
   isScored?: boolean;
   pageUrl: string;
   selector: string;

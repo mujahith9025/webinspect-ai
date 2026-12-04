@@ -1,175 +1,107 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { LedgerTable, type LedgerColumn } from "@/components/ledger/LedgerDataDisplay";
+import { cookies } from "next/headers";
+import { Suspense } from "react";
+import { CompareAuditsClient } from "@/components/CompareAuditsClient";
+import { LoadingState } from "@/components/ledger/LedgerPrimitives";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
-import {
-  NotMeasuredBadge,
-  SampleBanner,
-  SeverityMark,
-} from "@/components/ledger/LedgerPrimitives";
-import { LEDGER_STATE_COPY } from "@/lib/microcopy";
-import {
-  SAMPLE_COMPARE_BASELINES,
-  SAMPLE_FINDINGS,
-  SAMPLE_ORIGIN,
-} from "@/lib/sample-report";
+import { getAuthenticatedUser } from "@/features/auth/session";
+import { createSupabaseAuditStore } from "@/features/crawler/jobs";
+import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quota";
+import { compareTwoAudits } from "@/features/workspace/compare";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = {
   title: "Compare Runs | WebInspect AI",
   description:
-    "Side-by-side archival comparison of baseline and current inspection runs across weighted layers.",
+    "Side-by-side comparison of baseline and current inspection runs across weighted layers and issue status changes.",
 };
 
-type CompareRow = (typeof SAMPLE_COMPARE_BASELINES)[number];
+async function CompareContent({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const user = await getAuthenticatedUser();
+  const cookieStore = await cookies();
+  const verifiedGuest = verifyGuestTokenCookie(
+    cookieStore.get(GUEST_COOKIE_NAME)?.value
+  );
 
-const COMPARE_COLUMNS: LedgerColumn<CompareRow>[] = [
-  {
-    key: "category",
-    header: "Inspection Layer",
-    render: (row) => <span className="font-medium">{row.category}</span>,
-  },
-  {
-    key: "weight",
-    header: "Weight",
-    align: "right",
-    render: (row) => <span className="font-mono-ledger text-xs">{row.weight}%</span>,
-  },
-  {
-    key: "baseline",
-    header: "Baseline (Run 003)",
-    align: "right",
-    render: (row) =>
-      row.baseline !== null ? (
-        <span className="ledger-numeral text-sm">{row.baseline}/100</span>
-      ) : (
-        <NotMeasuredBadge />
-      ),
-  },
-  {
-    key: "current",
-    header: "Current (Run 004)",
-    align: "right",
-    render: (row) =>
-      row.current !== null ? (
-        <span className="ledger-numeral text-sm font-semibold">{row.current}/100</span>
-      ) : (
-        <NotMeasuredBadge />
-      ),
-  },
-  {
-    key: "delta",
-    header: "Delta",
-    align: "right",
-    render: (row) => {
-      if (row.baseline === null || row.current === null) {
-        return (
-          <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">—</span>
-        );
-      }
-      const delta = row.current - row.baseline;
-      const sign = delta > 0 ? `+${delta}` : `${delta}`;
-      const isRegression = delta < 0;
-      return (
-        <span
-          className={`font-mono-ledger text-xs font-semibold ${
-            isRegression ? "text-[var(--signal)]" : "text-[var(--ink)]"
-          }`}
-        >
-          {sign} {isRegression ? "REGRESSION" : delta > 0 ? "GAIN" : "UNCHANGED"}
-        </span>
-      );
+  const admin = createSupabaseAdminClient();
+  const identity = {
+    userId: user?.id ?? null,
+    guestTokenHash: verifiedGuest?.tokenHash ?? null,
+  };
+
+  if (!admin || (!identity.userId && !identity.guestTokenHash)) {
+    return <CompareAuditsClient availableAudits={[]} comparison={null} />;
+  }
+
+  const store = createSupabaseAuditStore(admin);
+  const allAudits = (await store.listAuditsForIdentity?.(identity)) ?? [];
+  const completedAudits = allAudits.filter(
+    (a) => a.status === "done" || a.status === "partial"
+  );
+
+  if (completedAudits.length < 2) {
+    return <CompareAuditsClient availableAudits={completedAudits} comparison={null} />;
+  }
+
+  const requestedCurr =
+    typeof sp.current === "string" ? sp.current : completedAudits[0].id;
+  const currentAudit =
+    completedAudits.find((a) => a.id === requestedCurr) ?? completedAudits[0];
+
+  const requestedBase =
+    typeof sp.baseline === "string"
+      ? sp.baseline
+      : completedAudits.find((a) => a.id !== currentAudit.id)?.id;
+  const baselineAudit =
+    completedAudits.find((a) => a.id === requestedBase) ??
+    completedAudits.find((a) => a.id !== currentAudit.id) ??
+    completedAudits[1];
+
+  const [baseScores, basePages, baseFindings, currScores, currPages, currFindings] =
+    await Promise.all([
+      store.listScores ? store.listScores(baselineAudit.id) : Promise.resolve([]),
+      store.listPages(baselineAudit.id),
+      store.listFindings ? store.listFindings(baselineAudit.id) : Promise.resolve([]),
+      store.listScores ? store.listScores(currentAudit.id) : Promise.resolve([]),
+      store.listPages(currentAudit.id),
+      store.listFindings ? store.listFindings(currentAudit.id) : Promise.resolve([]),
+    ]);
+
+  const comparison = compareTwoAudits({
+    baseline: {
+      audit: baselineAudit,
+      scores: baseScores,
+      pages: basePages,
+      findings: baseFindings,
     },
-  },
-];
-
-export default function ComparePage() {
-  const regressions = SAMPLE_FINDINGS.filter((f) => f.severity === "critical");
+    current: {
+      audit: currentAudit,
+      scores: currScores,
+      pages: currPages,
+      findings: currFindings,
+    },
+  });
 
   return (
-    <LedgerShell sheetCode="SHEET 06">
-      <div className="space-y-8">
-        <SampleBanner
-          stamp={LEDGER_STATE_COPY.sampleStamp}
-          meta={`${SAMPLE_ORIGIN} · BASELINE RUN 003 vs RUN 004`}
-        />
+    <CompareAuditsClient availableAudits={completedAudits} comparison={comparison} />
+  );
+}
 
-        <header className="border-b pb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-              06 // BASELINE COMPARISON LEDGER
-            </p>
-            <h1 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight">
-              Run 003 vs. Run 004
-            </h1>
-            <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
-              Composite Site Core moved from{" "}
-              <span className="ledger-numeral font-semibold text-[var(--ink)]">74</span>{" "}
-              to{" "}
-              <span className="ledger-numeral font-semibold text-[var(--ink)]">78</span>{" "}
-              (+4), while Accessibility regressed by 6 points due to an unlabelled
-              submit button in checkout.
-            </p>
-          </div>
-
-          <Link
-            href="/overview"
-            className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)] self-start"
-          >
-            Current Run Overview
-          </Link>
-        </header>
-
-        <section aria-labelledby="compare-table-heading" className="space-y-3">
-          <h2
-            id="compare-table-heading"
-            className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
-          >
-            LAYER SCORE DELTAS
-          </h2>
-          <LedgerTable
-            caption="Baseline vs current weighted category comparison"
-            columns={COMPARE_COLUMNS}
-            rows={[...SAMPLE_COMPARE_BASELINES]}
-            rowKey={(row) => row.category}
-          />
-        </section>
-
-        <section aria-labelledby="regression-rules-heading" className="space-y-4">
-          <h2
-            id="regression-rules-heading"
-            className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
-          >
-            CRITICAL REGRESSIONS FLAGGED ({regressions.length})
-          </h2>
-          <div className="divide-y border">
-            {regressions.map((item) => (
-              <div
-                key={item.ruleId}
-                className="p-4 bg-[var(--paper)] flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-3">
-                    <SeverityMark severity={item.severity} />
-                    <span className="font-mono-ledger text-xs font-semibold">
-                      {item.ruleId}
-                    </span>
-                    <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">
-                      {item.pageUrl}
-                    </span>
-                  </div>
-                  <p className="text-sm">{item.evidence}</p>
-                </div>
-                <Link
-                  href={`/issues/${item.ruleId}`}
-                  className="ledger-btn border bg-[var(--paper-elevated)] px-3 py-1.5 font-mono-ledger text-xs uppercase shrink-0 hover:bg-[var(--ink)] hover:text-[var(--paper)]"
-                >
-                  Inspect Proof
-                </Link>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+export default function ComparePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return (
+    <LedgerShell sheetCode="SHEET 07">
+      <Suspense fallback={<LoadingState label="LOADING AUDIT COMPARISON" rows={5} />}>
+        <CompareContent searchParams={searchParams} />
+      </Suspense>
     </LedgerShell>
   );
 }

@@ -679,6 +679,18 @@ export function LiveAuditStreamClient({
             )}
 
             <Link
+              href={`/overview?auditId=${encodeURIComponent(audit.id)}`}
+              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+            >
+              Overview
+            </Link>
+            <Link
+              href={`/issues?auditId=${encodeURIComponent(audit.id)}`}
+              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+            >
+              Explorer
+            </Link>
+            <Link
               href="/audit"
               className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
             >

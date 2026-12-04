@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { IBM_Plex_Mono, Schibsted_Grotesk } from "next/font/google";
+import { WorkspaceProvider } from "@/components/workspace/WorkspaceProvider";
 import "./globals.css";
 
 const schibstedGrotesk = Schibsted_Grotesk({
@@ -51,7 +52,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a href="#ledger-main" className="skip-link">
           Skip to inspection ledger
         </a>
-        {children}
+        <WorkspaceProvider>{children}</WorkspaceProvider>
       </body>
     </html>
   );

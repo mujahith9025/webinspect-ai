@@ -2,6 +2,32 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "npm run build",
+  "functions": {
+    "src/app/api/queues/scheduled-audits/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "scheduled-audits-tick"
+        }
+      ]
+    },
+    "src/app/api/queues/alert-deliveries/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "alert-deliveries"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "scheduled-audits-dispatcher": {
+      "schedule": "0,15,30,45 * * * *",
+      "timezone": "Asia/Kolkata",
+      "jitter": 15,
+      "topic": "scheduled-audits-tick"
+    }
+  },
   "headers": [
     {
       "source": "/_next/static/(.*)",

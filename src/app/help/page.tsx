@@ -1,0 +1,118 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LedgerShell } from "@/components/ledger/LedgerShell";
+
+export const metadata: Metadata = {
+  title: "User Guide & Help | WebInspect AI",
+  description:
+    "How WebInspect AI inspects pages, calculates deterministic health scores, verifies single fixes, and generates grounded AI explanations.",
+};
+
+export default function HelpPage() {
+  return (
+    <LedgerShell sheetCode="HELP">
+      <div className="space-y-8 max-w-4xl">
+        <header className="border-b pb-6">
+          <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
+            DOCUMENTATION // USER GUIDE
+          </p>
+          <h1 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight">
+            How the Inspection Ledger Works
+          </h1>
+          <p className="mt-2 text-sm text-[var(--ink-muted)]">
+            Plain-language reference for running audits, reading weighted scores,
+            verifying fixes, and sharing private reports.
+          </p>
+        </header>
+
+        <section className="space-y-3 border-b pb-6">
+          <h2 className="text-lg font-semibold">1. Starting an Inspection</h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Enter any public <code>http://</code> or <code>https://</code> website URL
+            on{" "}
+            <Link href="/" className="underline text-[var(--ink)]">
+              Intake
+            </Link>
+            . Private/local IPs, credentials inside URLs, and non-web protocols are
+            blocked before any request leaves the server. Guest sessions run 1
+            inspection capped at 10 pages and 5 depth levels; signing in via Magic Link
+            or Google claims that guest run into your permanent workspace.
+          </p>
+        </section>
+
+        <section className="space-y-3 border-b pb-6">
+          <h2 className="text-lg font-semibold">
+            2. Deterministic Scoring Model (25 · 25 · 20 · 10 · 10 · 10)
+          </h2>
+          <div className="border bg-[var(--paper-elevated)] p-4 font-mono-ledger text-xs space-y-2">
+            <p>
+              Category Score = max(0, 100 - sum(severity penalty x share of pages
+              affected))
+            </p>
+            <p>Penalties: Critical = 40 | High = 20 | Medium = 10 | Low = 4</p>
+            <p>
+              Overall Weights: SEO 25% | Performance (Lab) 25% | Accessibility 20% |
+              Links 10% | Images 10% | Content 10%
+            </p>
+          </div>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Passive security headers are reported cleanly as informational guidance (0
+            score weight). Unmeasured layers are never silently counted as 100%;
+            remaining measured category weights are normalized proportionally and
+            disclosed in the calculation ledger.
+          </p>
+        </section>
+
+        <section className="space-y-3 border-b pb-6">
+          <h2 className="text-lg font-semibold">
+            3. Finding Verification, AI Margin Notes &amp; Private PDF Sharing
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            In{" "}
+            <Link href="/issues" className="underline text-[var(--ink)]">
+              Issues
+            </Link>
+            , switch between <strong>Simple View</strong> and{" "}
+            <strong>Developer View</strong> (DOM selectors + raw headers) or press{" "}
+            <kbd className="border px-1.5 py-0.5 font-mono-ledger text-xs">⌘K</kbd> /{" "}
+            <kbd className="border px-1.5 py-0.5 font-mono-ledger text-xs">Ctrl+K</kbd>{" "}
+            to jump directly to any sheet or rule. After deploying a fix, click{" "}
+            <strong>Verify Single Fix</strong> on that finding to re-probe that single
+            page immediately without re-crawling the full site.
+          </p>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Margin panels labelled <strong>AI explanation</strong> strictly cite stored
+            evidence fragments and label every generated snippet{" "}
+            <code>draft - review</code>.{" "}
+            <Link href="/reports" className="underline text-[var(--ink)]">
+              Reports
+            </Link>{" "}
+            export black-and-white multi-page PDFs and issue expiring, revocable{" "}
+            <code>noindex</code> web links.
+          </p>
+        </section>
+
+        <div className="flex flex-wrap gap-3 font-mono-ledger text-xs">
+          <Link
+            href="/rules"
+            className="border px-3 py-2 hover:bg-[var(--paper-elevated)]"
+          >
+            Browse 52-Rule Library →
+          </Link>
+          <Link
+            href="/bot"
+            className="border px-3 py-2 hover:bg-[var(--paper-elevated)]"
+          >
+            Crawler Policy (/bot) →
+          </Link>
+          <Link
+            href="/status"
+            className="border px-3 py-2 hover:bg-[var(--paper-elevated)]"
+          >
+            System Status →
+          </Link>
+        </div>
+      </div>
+    </LedgerShell>
+  );
+}

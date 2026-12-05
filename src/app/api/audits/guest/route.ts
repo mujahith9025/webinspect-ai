@@ -20,6 +20,11 @@ import { normalizeProjectOrigin } from "@/features/projects/schemas";
 import { getGuestTokenSecret } from "@/lib/env";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
 import {
+  emitProductionMetric,
+  logOperationalEvent,
+  withServerSpan,
+} from "@/lib/observability/telemetry";
+import {
   checkAndRecordIpRateLimit,
   extractClientIp,
   hashClientIp,
@@ -297,27 +302,41 @@ export async function POST(request: NextRequest) {
     url: normalized.origin,
   });
 
+  emitProductionMetric("audit.queued", 1, { actor: "guest" });
+  logOperationalEvent("info", "audit.queued", {
+    auditId: auditRow.id,
+    actor: "guest",
+    targetOrigin: normalized.origin,
+    maxPages: GUEST_PAGE_LIMIT,
+  });
+
   const shouldKickOff =
     parsedBody.data.url.length > 0 && request.nextUrl.searchParams.get("defer") !== "1";
 
   if (shouldKickOff) {
     after(async () => {
-      try {
-        await runCrawlStep({
-          store: createSupabaseAuditStore(admin),
-          auditId: auditRow.id,
-          workerId: `guest-init-${crypto.randomUUID().slice(0, 8)}`,
-          batchSize: 3,
-          collectRenderedTelemetry: true,
-          runAnalyzers: true,
-          limits: {
-            maxPages: GUEST_PAGE_LIMIT,
-            maxDepth: 5,
-          },
-        });
-      } catch {
-        // Subsequent client /step requests or stale lease recovery will resume cleanly.
-      }
+      await withServerSpan(
+        "audit.kickoff.guest",
+        { audit_id: auditRow.id, target_origin: normalized.origin },
+        async () => {
+          try {
+            await runCrawlStep({
+              store: createSupabaseAuditStore(admin),
+              auditId: auditRow.id,
+              workerId: `guest-init-${crypto.randomUUID().slice(0, 8)}`,
+              batchSize: 3,
+              collectRenderedTelemetry: true,
+              runAnalyzers: true,
+              limits: {
+                maxPages: GUEST_PAGE_LIMIT,
+                maxDepth: 5,
+              },
+            });
+          } catch {
+            // Subsequent client /step requests or stale lease recovery will resume cleanly.
+          }
+        }
+      );
     });
   }
 

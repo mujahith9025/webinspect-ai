@@ -1,4 +1,3 @@
-import { metric } from "@vercel/functions";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
@@ -16,15 +15,12 @@ import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quot
 import { generateInspectionPdfBytes } from "@/features/reports/pdf-generator";
 import { hydrateWorkspaceFromAudit } from "@/features/workspace/loader";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
+import {
+  emitProductionMetric,
+  logOperationalEvent,
+  withServerSpan,
+} from "@/lib/observability/telemetry";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-
-function emitPdfMetric(name: string, value: number, tags: Record<string, string>) {
-  try {
-    metric(name, value, tags);
-  } catch {
-    // Active inside Vercel Runtime only
-  }
-}
 
 export async function GET(
   request: NextRequest,
@@ -106,13 +102,21 @@ export async function GET(
     }
   }
 
-  const pdfBytes = await generateInspectionPdfBytes({
-    audit: auth.audit,
-    runSummary: workspace.runSummary,
-    performanceMetrics: workspace.performanceMetrics,
-    executiveSummary,
-    includeAiSummary: includeAi,
-  });
+  const pdfBytes = await withServerSpan(
+    "reports.pdf.generate",
+    {
+      audit_id: auth.audit.id,
+      include_ai: includeAi,
+    },
+    async () =>
+      generateInspectionPdfBytes({
+        audit: auth.audit,
+        runSummary: workspace.runSummary,
+        performanceMetrics: workspace.performanceMetrics,
+        executiveSummary,
+        includeAiSummary: includeAi,
+      })
+  );
 
   // Best-effort archival persistence to audit-reports storage bucket + reports table
   try {
@@ -143,8 +147,18 @@ export async function GET(
     // fallback
   }
 
-  emitPdfMetric("reports.pdf.latency_ms", Date.now() - startedAt, {
-    bytes: String(pdfBytes.byteLength),
+  emitProductionMetric("reports.pdf.latency_ms", Date.now() - startedAt, {
+    includeAi: String(includeAi),
+    outcome: "ok",
+  });
+  emitProductionMetric("reports.pdf.size_bytes", pdfBytes.byteLength, {
+    includeAi: String(includeAi),
+  });
+  logOperationalEvent("info", "reports.pdf.exported", {
+    auditId: auth.audit.id,
+    includeAi,
+    bytes: pdfBytes.byteLength,
+    latencyMs: Date.now() - startedAt,
   });
 
   return new NextResponse(Buffer.from(pdfBytes), {

@@ -1,4 +1,3 @@
-import { metric } from "@vercel/functions";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
@@ -22,6 +21,11 @@ import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quot
 import { authorizeFindingAccess } from "@/features/workspace/finding-auth";
 import { hydrateWorkspaceFromAudit } from "@/features/workspace/loader";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
+import {
+  emitProductionMetric,
+  logOperationalEvent,
+  withServerSpan,
+} from "@/lib/observability/telemetry";
 import { verifyRouteBotProtection } from "@/lib/security/abuse-guard";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -40,14 +44,6 @@ const ExplainRequestSchema = z.discriminatedUnion("mode", [
     auditId: z.string().uuid(),
   }),
 ]);
-
-function emitAiMetric(name: string, value: number, tags: Record<string, string>) {
-  try {
-    metric(name, value, tags);
-  } catch {
-    // @vercel/functions metrics are active only inside Vercel Runtime
-  }
-}
 
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
@@ -101,26 +97,40 @@ export async function POST(request: NextRequest) {
     const cacheStore = createSupabaseAiCacheStore(auth.admin);
     const findingInput = buildGroundedFindingInputFromRow(auth.finding, pageTitle);
 
-    const result =
-      parsed.data.mode === "finding"
-        ? await generateGroundedFindingExplanation({
-            input: findingInput,
-            userId: auth.userId,
-            guestTokenHash: auth.guestTokenHash,
-            cacheStore,
-          })
-        : await generateGroundedFixDraft({
-            input: findingInput,
-            kind: parsed.data.kind,
-            userId: auth.userId,
-            guestTokenHash: auth.guestTokenHash,
-            cacheStore,
-          });
+    const requestData = parsed.data;
+    const result = await withServerSpan(
+      "ai.explain.finding",
+      {
+        mode: requestData.mode,
+        finding_id: requestData.findingId,
+      },
+      async () =>
+        requestData.mode === "finding"
+          ? await generateGroundedFindingExplanation({
+              input: findingInput,
+              userId: auth.userId,
+              guestTokenHash: auth.guestTokenHash,
+              cacheStore,
+            })
+          : await generateGroundedFixDraft({
+              input: findingInput,
+              kind: requestData.kind,
+              userId: auth.userId,
+              guestTokenHash: auth.guestTokenHash,
+              cacheStore,
+            })
+    );
 
-    emitAiMetric("ai.explanation.latency_ms", Date.now() - startedAt, {
+    emitProductionMetric("ai.explanation.latency_ms", Date.now() - startedAt, {
       mode: parsed.data.mode,
       generationMode: result.generationMode,
       cached: String(result.cached),
+    });
+    logOperationalEvent("info", "ai.explain.completed", {
+      mode: parsed.data.mode,
+      generationMode: result.generationMode,
+      cached: result.cached,
+      latencyMs: Date.now() - startedAt,
     });
 
     return NextResponse.json({ ok: true, result }, { status: 200 });
@@ -174,17 +184,31 @@ export async function POST(request: NextRequest) {
   });
 
   const cacheStore = createSupabaseAiCacheStore(admin);
-  const result = await generateGroundedExecutiveSummary({
-    input: executiveInput,
-    userId: identity.userId,
-    guestTokenHash: identity.guestTokenHash,
-    cacheStore,
-  });
+  const result = await withServerSpan(
+    "ai.explain.executive_summary",
+    {
+      audit_id: auth.audit.id,
+    },
+    async () =>
+      generateGroundedExecutiveSummary({
+        input: executiveInput,
+        userId: identity.userId,
+        guestTokenHash: identity.guestTokenHash,
+        cacheStore,
+      })
+  );
 
-  emitAiMetric("ai.explanation.latency_ms", Date.now() - startedAt, {
+  emitProductionMetric("ai.explanation.latency_ms", Date.now() - startedAt, {
     mode: "executive_summary",
     generationMode: result.generationMode,
     cached: String(result.cached),
+  });
+  logOperationalEvent("info", "ai.explain.completed", {
+    mode: "executive_summary",
+    auditId: auth.audit.id,
+    generationMode: result.generationMode,
+    cached: result.cached,
+    latencyMs: Date.now() - startedAt,
   });
 
   return NextResponse.json({ ok: true, result }, { status: 200 });

@@ -7,6 +7,11 @@ import { createSupabaseAuditStore } from "@/features/crawler/jobs";
 import { runCrawlStep } from "@/features/crawler/runner";
 import { normalizeProjectOrigin } from "@/features/projects/schemas";
 import { LEDGER_ERRORS, validatePublicUrlInput } from "@/lib/microcopy";
+import {
+  emitProductionMetric,
+  logOperationalEvent,
+  withServerSpan,
+} from "@/lib/observability/telemetry";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MEMBER_AUDIT_POLICY } from "@/workers/contracts";
@@ -309,19 +314,33 @@ export async function POST(request: NextRequest) {
     .update({ last_audited_at: new Date().toISOString() })
     .eq("id", existingProject.id);
 
+  emitProductionMetric("audit.queued", 1, { actor: "authenticated" });
+  logOperationalEvent("info", "audit.queued", {
+    auditId: auditRow.id,
+    actor: "authenticated",
+    targetOrigin: normalized.origin,
+    maxPages,
+  });
+
   const admin = createSupabaseAdminClient();
   if (admin && parsed.data.autoStart !== false) {
     try {
       after(async () => {
-        const store = createSupabaseAuditStore(admin);
-        await runCrawlStep({
-          store,
-          auditId: auditRow.id,
-          workerId: `after-${crypto.randomUUID()}`,
-          batchSize: 5,
-          collectRenderedTelemetry: true,
-          runAnalyzers: true,
-        });
+        await withServerSpan(
+          "audit.kickoff.authenticated",
+          { audit_id: auditRow.id, target_origin: normalized.origin },
+          async () => {
+            const store = createSupabaseAuditStore(admin);
+            await runCrawlStep({
+              store,
+              auditId: auditRow.id,
+              workerId: `after-${crypto.randomUUID()}`,
+              batchSize: 5,
+              collectRenderedTelemetry: true,
+              runAnalyzers: true,
+            });
+          }
+        );
       });
     } catch {
       // Outside Next.js request lifecycle (e.g., direct unit test invocation); client can drive /step.

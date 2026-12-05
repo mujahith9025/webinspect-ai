@@ -28,11 +28,11 @@ export const LEDGER_CONTENT_SECURITY_POLICY = [
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
-  "form-action 'self'",
+  "form-action 'self' https://github.com",
   "script-src 'self' 'unsafe-inline' https://vercel.live",
   "style-src 'self' 'unsafe-inline' https://vercel.live",
   "img-src 'self' data: blob: https://*.supabase.co https://vercel.live https://vercel.com",
-  "font-src 'self' https://vercel.live https://assets.vercel.com",
+  "font-src 'self' data: https://vercel.live https://assets.vercel.com",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ai-gateway.vercel.sh https://vercel.live wss://ws-us3.pusher.com",
   "frame-src 'self' https://vercel.live",
 ].join("; ");

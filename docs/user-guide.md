@@ -27,3 +27,26 @@
 - **Verify Single Fix:** On any Finding Detail page (`/issues/[ruleId]`), deploy your fix and click **Verify Single Fix** to re-probe that URL immediately.
 - **Grounded AI Explanation Margin Note:** Click **Explain Finding** or **Draft Fix** (`title`, `meta_description`, `alt_text`, `structured_data`). All AI proposals carry `draft - review` and cite exact stored evidence fragments.
 - **B&W PDF & Expiring Private Shares:** On `/reports`, download the multi-page archival PDF or issue an expiring share link (`/r/[token]`) marked `noindex, nofollow, noarchive`. Click **Revoke Link** at any time to terminate external access immediately.
+
+## 4. Scheduled Audits, Alerts & Digests (`/schedules`, `/alerts`)
+
+- **Schedules (`SHEET 13`):** Configure daily, weekly, or monthly audits per saved project in your chosen timezone (defaults to `Asia/Kolkata`). View upcoming slots and completed, missed, or failed historical marks on the ruled calendar sheet.
+- **Quotas & Failure Protection:** Active schedules enforce per-user schedule limits (`MAX_ACTIVE_SCHEDULES_PER_USER = 5`) and never overlap two active audits on the same project. Repeated consecutive failures (`3`) auto-pause the schedule with an alert explaining why.
+- **Noise-Controlled Alert Rules (`SHEET 14`):** Track score drops (default 10+ points), new critical issues, new broken links, confirmed unreachable sites (verified via retry), and worsened Core Web Vitals ratings — only comparing audits with matching scoring version and similar page coverage, with Lighthouse version bumps flagged cleanly.
+- **Channels & Unsubscribe:** Route alerts to the in-app logbook inbox, email, HMAC-signed webhooks, or opt-in Slack/Discord channels (including weekly digests). Every outbound delivery includes one-click unsubscribe (`/unsubscribe`) and retry logs.
+
+## 5. Turn Findings Into GitHub Issues (`/settings`, `/issues`)
+
+- **User-Owned GitHub Connection:** Connect your own GitHub account via OAuth / GitHub App on `/settings` using least-privilege permissions (`issues` write, repository `metadata` read) and map one repository per project. Disconnecting deletes stored tokens immediately.
+- **Work Order Preview & Export:** On `/issues` or `/issues/[ruleId]`, open **Export to GitHub Work Order** to inspect the exact title, severity, escaped evidence snippet, steps to fix, and optional stored-evidence AI rewrite (`labelled as AI`) before creating issues (`single`, `grouped`, or `batch`). Exporting from a private audit to a public repository requires explicit confirmation.
+- **Deduplication & Webhook Sync:** Each rule/project uses a deterministic fingerprint so repeat exports link to the existing GitHub issue (`GH #number`). Closing the GitHub issue triggers verified webhook sync moving the finding to **`awaiting_verification`** — only **Verify Single Fix** (or a fresh passing audit) marks it **`fixed`**.
+
+## 6. Site Structure Map (`/structure`, `SHEET 15`)
+
+- **Architectural Depth Plan:** Visualizes discovered URLs across click-depth columns (`0`..`5+`) grouped by folder blocks, distinguishing hubs, dead ends, deep pages, redirecting links, and sitemap orphan candidates (clearly noting uncertainty when a crawl page limit was reached).
+- **Accessible Tree Table Default:** Toggle overlays (`Health`, `Severity`, `HTTP Status`, `Word Count`), inspect inbound/outbound page neighbors, compare two audits (`Added` / `Removed` / `Moved`), review rule-based internal linking suggestions, export SVG/PNG/CSV, or use the keyboard/screen-reader Tree Table view (default on mobile).
+
+## 7. AI Search Readiness (`/ai-readiness`, `SHEET 16`)
+
+- **Documented Standards vs Experimental Conventions:** Evaluates `robots.txt` access per documented AI crawler split by purpose (`search`, `user_request`, `training`) using RFC 9309 precedence, `<meta name="robots">` / `X-Robots-Tag` snippet directives (`noindex`, `nosnippet`, `max-snippet`, `data-nosnippet`), pre-JS static HTML vs JS-rendered DOM content diffs, JSON-LD visible content matches, and clarity signals.
+- **Strict Separation & Zero Ranking Promises:** AI Search Readiness is a standalone checklist and never alters your numeric `SiteCore` health score. Optional files like `/llms.txt` are labelled `EXPERIMENTAL · NO PENALTY`, and `robots.txt` drafts generated in the workbench are **never applied automatically**.

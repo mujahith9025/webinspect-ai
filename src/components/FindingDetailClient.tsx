@@ -28,6 +28,7 @@ export function FindingDetailClient({
   isSample,
   initialOccurrences,
   initialComments,
+  githubIssuesEnabled = true,
 }: {
   ruleId: string;
   auditId: string | null;
@@ -35,6 +36,7 @@ export function FindingDetailClient({
   isSample: boolean;
   initialOccurrences: Finding[];
   initialComments: FindingCommentRecord[];
+  githubIssuesEnabled?: boolean;
 }) {
   const { viewMode } = useWorkspaceView();
   const [occurrences, setOccurrences] = useState<Finding[]>(initialOccurrences);
@@ -276,14 +278,16 @@ export function FindingDetailClient({
               >
                 {verifying ? "Verifying Live URL..." : "Verify Single Fix"}
               </LedgerButton>
-              <LedgerButton
-                variant="secondary"
-                onClick={() => setGithubDrawerOpen(true)}
-              >
-                {linkedIssueBadge
-                  ? `GitHub #${linkedIssueBadge.issueNumber}`
-                  : "Export to GitHub"}
-              </LedgerButton>
+              {githubIssuesEnabled && (
+                <LedgerButton
+                  variant="secondary"
+                  onClick={() => setGithubDrawerOpen(true)}
+                >
+                  {linkedIssueBadge
+                    ? `GitHub #${linkedIssueBadge.issueNumber}`
+                    : "Export to GitHub"}
+                </LedgerButton>
+              )}
             </>
           )}
           <Link

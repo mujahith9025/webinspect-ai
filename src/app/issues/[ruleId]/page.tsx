@@ -5,6 +5,7 @@ import { FindingDetailClient } from "@/components/FindingDetailClient";
 import { LoadingState } from "@/components/ledger/LedgerPrimitives";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
 import { loadWorkspaceContext } from "@/features/workspace/loader";
+import { isGitHubIssuesEnabled } from "@/flags";
 import { SAMPLE_FINDINGS } from "@/lib/sample-report";
 
 export const metadata: Metadata = {
@@ -28,7 +29,10 @@ async function FindingDetailContent({
   const auditId = typeof sp.auditId === "string" ? sp.auditId : null;
   const forceSample = sp.sample === "1";
 
-  const ctx = await loadWorkspaceContext({ auditId, forceSample });
+  const [ctx, githubIssuesEnabled] = await Promise.all([
+    loadWorkspaceContext({ auditId, forceSample }),
+    isGitHubIssuesEnabled(),
+  ]);
   const normalizedRuleId = decodeURIComponent(ruleId).toUpperCase();
 
   let occurrences = ctx.findings.filter(
@@ -65,6 +69,7 @@ async function FindingDetailContent({
       isSample={usedSample}
       initialOccurrences={occurrences}
       initialComments={usedSample ? [] : ctx.comments}
+      githubIssuesEnabled={githubIssuesEnabled}
     />
   );
 }

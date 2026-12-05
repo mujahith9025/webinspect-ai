@@ -28,6 +28,7 @@ import type {
   PersistedPerformanceMetricRow,
 } from "@/features/crawler/jobs";
 import type { WorkspaceCategoryDelta } from "@/features/workspace/loader";
+import type { V2FlagStates } from "@/flags";
 import { LEDGER_STATE_COPY } from "@/lib/microcopy";
 import { pagePathToSlug } from "@/lib/page-slug";
 import {
@@ -57,6 +58,12 @@ export function OverviewWorkspaceClient({
   categoryDeltas,
   performanceMetrics,
   isSample,
+  v2Flags = {
+    scheduledAudits: true,
+    githubIssues: true,
+    siteStructureMap: true,
+    aiReadiness: true,
+  },
 }: {
   run: InspectionRunSummary;
   audit: AuditRecord | null;
@@ -64,6 +71,7 @@ export function OverviewWorkspaceClient({
   categoryDeltas: Record<string, WorkspaceCategoryDelta>;
   performanceMetrics: PersistedPerformanceMetricRow[];
   isSample: boolean;
+  v2Flags?: V2FlagStates;
 }) {
   const router = useRouter();
   const { viewMode } = useWorkspaceView();
@@ -292,18 +300,22 @@ export function OverviewWorkspaceClient({
           >
             Open Issue Explorer ({openCount})
           </Link>
-          <Link
-            href={`/structure${auditQuery}`}
-            className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
-          >
-            Site Structure Map
-          </Link>
-          <Link
-            href={`/ai-readiness${auditQuery}`}
-            className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
-          >
-            AI Search Readiness
-          </Link>
+          {v2Flags.siteStructureMap && (
+            <Link
+              href={`/structure${auditQuery}`}
+              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+            >
+              Site Structure Map
+            </Link>
+          )}
+          {v2Flags.aiReadiness && (
+            <Link
+              href={`/ai-readiness${auditQuery}`}
+              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+            >
+              AI Search Readiness
+            </Link>
+          )}
           <Link
             href="/history"
             className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"

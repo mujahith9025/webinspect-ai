@@ -626,7 +626,7 @@ export function SchedulesCalendarClient({
                 <span
                   role="img"
                   title="Failed run"
-                  className="inline-block w-3.5 h-3.5 rounded-full bg-[var(--signal)]"
+                  className="inline-block w-3.5 h-3.5 rounded-[1px] border border-[var(--signal)] bg-[var(--signal)]"
                   aria-label="Failed run"
                 />
               )}
@@ -665,7 +665,7 @@ export function SchedulesCalendarClient({
             Missed / Skipped
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block w-3 h-3 rounded-full bg-[var(--signal)]" />{" "}
+            <span className="inline-block w-3 h-3 rounded-[1px] border border-[var(--signal)] bg-[var(--signal)]" />{" "}
             Failed
           </span>
           <span className="inline-flex items-center gap-1.5">

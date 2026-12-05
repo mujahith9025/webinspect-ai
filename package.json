@@ -13,6 +13,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
+  "overrides": {
+    "zod": "^4.6.7"
+  },
   "dependencies": {
     "@chat-adapter/discord": "^4.45.0",
     "@chat-adapter/slack": "^4.45.0",

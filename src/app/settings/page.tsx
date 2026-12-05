@@ -6,6 +6,7 @@ import { SystemReadinessTable } from "@/components/SystemReadinessTable";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
 import { LoadingState } from "@/components/ledger/LedgerPrimitives";
 import { getAuthenticatedUser } from "@/features/auth/session";
+import { isGitHubIssuesEnabled } from "@/flags";
 
 export const metadata: Metadata = {
   title: "Settings | WebInspect AI",
@@ -14,8 +15,16 @@ export const metadata: Metadata = {
 };
 
 async function SettingsAccountSection() {
-  const user = await getAuthenticatedUser();
-  return <SettingsClient signedInEmail={user?.email ?? null} />;
+  const [user, githubIssuesEnabled] = await Promise.all([
+    getAuthenticatedUser(),
+    isGitHubIssuesEnabled(),
+  ]);
+  return (
+    <SettingsClient
+      signedInEmail={user?.email ?? null}
+      githubIssuesEnabled={githubIssuesEnabled}
+    />
+  );
 }
 
 export default function SettingsPage() {

@@ -5,6 +5,7 @@ const DEV_FALLBACK_SALT = "webinspect-v2-dev-channel-encryption-fallback";
 
 function deriveAesKey(): Buffer {
   const raw =
+    process.env.TOKEN_ENCRYPTION_KEY?.trim() ||
     process.env.CHANNEL_ENCRYPTION_KEY?.trim() ||
     getGuestTokenSecret() ||
     getSupabaseSecretKey() ||

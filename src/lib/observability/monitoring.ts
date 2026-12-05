@@ -10,6 +10,9 @@ export interface OperationalAlert {
     | "QUEUE_BACKLOG_HIGH"
     | "PSI_OUTAGE_RATE"
     | "AI_DAILY_BUDGET_ALERT"
+    | "MISSED_SCHEDULES_HIGH"
+    | "DELIVERY_FAILURE_RATE_HIGH"
+    | "GITHUB_EXPORT_ERROR_RATE"
     | "SYNTHETIC_TEST_ALERT";
   severity: "warning" | "critical";
   title: string;
@@ -35,6 +38,12 @@ export interface MonitoringSnapshot {
   aiCalls24h: number;
   aiFallback24h: number;
   aiCostUsd24h: number;
+  missedSchedules24h: number;
+  autoPausedSchedulesCount: number;
+  deliveriesTotal24h: number;
+  deliveriesFailed24h: number;
+  deliveryFailureRatePct: number | null;
+  githubExportErrors24h: number;
   recentAlerts24h: Array<{
     id: string;
     code: string;
@@ -51,10 +60,33 @@ export const ALERT_THRESHOLDS = {
   maxStaleLeases: 3,
   maxPsiFailures24h: 5,
   maxAiCostUsd24h: 5.0,
+  maxMissedSchedules24h: 2,
+  maxOverdueGraceMinutes: 30,
+  minDeliverySamplesForRate: 2,
+  maxDeliveryFailureRatePct: 25,
+  maxGitHubExportErrors24h: 3,
 } as const;
 
+export type OperationalAlertEvaluationInput = Omit<
+  MonitoringSnapshot,
+  | "activeAlerts"
+  | "missedSchedules24h"
+  | "autoPausedSchedulesCount"
+  | "deliveriesTotal24h"
+  | "deliveriesFailed24h"
+  | "deliveryFailureRatePct"
+  | "githubExportErrors24h"
+> & {
+  missedSchedules24h?: number;
+  autoPausedSchedulesCount?: number;
+  deliveriesTotal24h?: number;
+  deliveriesFailed24h?: number;
+  deliveryFailureRatePct?: number | null;
+  githubExportErrors24h?: number;
+};
+
 export function evaluateOperationalAlerts(
-  snapshot: Omit<MonitoringSnapshot, "activeAlerts">
+  snapshot: OperationalAlertEvaluationInput
 ): OperationalAlert[] {
   const alerts: OperationalAlert[] = [];
   const nowIso = snapshot.generatedAt;
@@ -115,7 +147,70 @@ export function evaluateOperationalAlerts(
     });
   }
 
+  const missedSchedules24h = snapshot.missedSchedules24h ?? 0;
+  const autoPausedSchedulesCount = snapshot.autoPausedSchedulesCount ?? 0;
+  if (
+    missedSchedules24h >= ALERT_THRESHOLDS.maxMissedSchedules24h ||
+    autoPausedSchedulesCount > 0
+  ) {
+    alerts.push({
+      code: "MISSED_SCHEDULES_HIGH",
+      severity: autoPausedSchedulesCount > 0 ? "critical" : "warning",
+      title: "Missed or auto-paused scheduled audits detected",
+      detail:
+        "Scheduled audits missed due windows or auto-paused after repeated failures over the past 24 hours.",
+      threshold: `missed < ${ALERT_THRESHOLDS.maxMissedSchedules24h}, autoPaused = 0`,
+      observed: `missed=${missedSchedules24h}, autoPaused=${autoPausedSchedulesCount}`,
+      triggeredAt: nowIso,
+    });
+  }
+
+  const deliveriesTotal24h = snapshot.deliveriesTotal24h ?? 0;
+  const deliveriesFailed24h = snapshot.deliveriesFailed24h ?? 0;
+  const deliveryFailureRatePct = snapshot.deliveryFailureRatePct ?? null;
+  if (
+    deliveriesTotal24h >= ALERT_THRESHOLDS.minDeliverySamplesForRate &&
+    deliveryFailureRatePct !== null &&
+    deliveryFailureRatePct >= ALERT_THRESHOLDS.maxDeliveryFailureRatePct
+  ) {
+    alerts.push({
+      code: "DELIVERY_FAILURE_RATE_HIGH",
+      severity: "critical",
+      title: "Notification delivery failure spike",
+      detail:
+        "Outbound email, webhook, or chat deliveries exceeded the failure rate threshold.",
+      threshold: `< ${ALERT_THRESHOLDS.maxDeliveryFailureRatePct}%`,
+      observed: `${deliveryFailureRatePct}% (${deliveriesFailed24h}/${deliveriesTotal24h} failed)`,
+      triggeredAt: nowIso,
+    });
+  }
+
+  const githubExportErrors24h = snapshot.githubExportErrors24h ?? 0;
+  if (githubExportErrors24h >= ALERT_THRESHOLDS.maxGitHubExportErrors24h) {
+    alerts.push({
+      code: "GITHUB_EXPORT_ERROR_RATE",
+      severity: "warning",
+      title: "GitHub issue export / webhook error spike",
+      detail:
+        "Multiple GitHub issue export failures or webhook processing errors occurred in the past 24 hours.",
+      threshold: `< ${ALERT_THRESHOLDS.maxGitHubExportErrors24h}`,
+      observed: `${githubExportErrors24h} error(s)`,
+      triggeredAt: nowIso,
+    });
+  }
+
   return alerts;
+}
+
+async function safeQueryRows<T>(
+  promise: PromiseLike<{ data: T[] | null } | null>
+): Promise<T[]> {
+  try {
+    const res = await promise;
+    return res?.data ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export async function collectMonitoringSnapshot(
@@ -124,9 +219,24 @@ export async function collectMonitoringSnapshot(
 ): Promise<MonitoringSnapshot> {
   const windowHours = 24;
   const sinceIso = new Date(nowMs - windowHours * 60 * 60 * 1000).toISOString();
+  const overdueCutoffIso = new Date(
+    nowMs - ALERT_THRESHOLDS.maxOverdueGraceMinutes * 60 * 1000
+  ).toISOString();
   const generatedAt = new Date(nowMs).toISOString();
 
-  const [auditsRes, jobsRes, psiRes, aiRes, alertEventsRes] = await Promise.all([
+  const [
+    auditsRes,
+    jobsRes,
+    psiRes,
+    aiRes,
+    alertEventsRes,
+    scheduleRunsRows,
+    overdueSchedulesRows,
+    autoPausedSchedulesRows,
+    deliveriesRows,
+    webhookErrorRows,
+    githubExportErrorEvents,
+  ] = await Promise.all([
     admin
       .from("audits")
       .select("status, started_at, completed_at")
@@ -147,6 +257,45 @@ export async function collectMonitoringSnapshot(
       .gte("created_at", sinceIso)
       .order("created_at", { ascending: false })
       .limit(10),
+    safeQueryRows<{ status: string }>(
+      admin
+        .from("schedule_runs")
+        .select("status")
+        .in("status", ["missed", "failed"])
+        .gte("created_at", sinceIso)
+    ),
+    safeQueryRows<{ id: string }>(
+      admin
+        .from("schedules")
+        .select("id")
+        .eq("is_active", true)
+        .lt("next_run_at", overdueCutoffIso)
+    ),
+    safeQueryRows<{ id: string }>(
+      admin
+        .from("schedules")
+        .select("id")
+        .eq("is_active", false)
+        .not("paused_reason", "is", null)
+        .gte("paused_at", sinceIso)
+    ),
+    safeQueryRows<{ status: string }>(
+      admin.from("deliveries").select("status").gte("created_at", sinceIso)
+    ),
+    safeQueryRows<{ id: string }>(
+      admin
+        .from("webhook_events")
+        .select("id")
+        .eq("processing_status", "error")
+        .gte("received_at", sinceIso)
+    ),
+    safeQueryRows<{ id: string }>(
+      admin
+        .from("usage_events")
+        .select("id")
+        .eq("event_type", "github_export_error")
+        .gte("created_at", sinceIso)
+    ),
   ]);
 
   const audits = auditsRes.data ?? [];
@@ -201,6 +350,21 @@ export async function collectMonitoringSnapshot(
     return sum + (Number.isFinite(val) ? val : 0);
   }, 0);
 
+  const missedSchedules24h = scheduleRunsRows.length + overdueSchedulesRows.length;
+  const autoPausedSchedulesCount = autoPausedSchedulesRows.length;
+
+  const deliveriesTotal24h = deliveriesRows.length;
+  const deliveriesFailed24h = deliveriesRows.filter(
+    (d) => d.status === "failed"
+  ).length;
+  const deliveryFailureRatePct =
+    deliveriesTotal24h > 0
+      ? Math.round((deliveriesFailed24h / deliveriesTotal24h) * 100)
+      : null;
+
+  const githubExportErrors24h =
+    webhookErrorRows.length + githubExportErrorEvents.length;
+
   const recentAlerts24h = (alertEventsRes.data ?? []).map((ev) => {
     const meta = (ev.metadata ?? {}) as Record<string, unknown>;
     return {
@@ -228,6 +392,12 @@ export async function collectMonitoringSnapshot(
     aiCalls24h: aiRows.length,
     aiFallback24h,
     aiCostUsd24h: Number(aiCostUsd24h.toFixed(6)),
+    missedSchedules24h,
+    autoPausedSchedulesCount,
+    deliveriesTotal24h,
+    deliveriesFailed24h,
+    deliveryFailureRatePct,
+    githubExportErrors24h,
     recentAlerts24h,
   };
 

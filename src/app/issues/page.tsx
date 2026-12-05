@@ -5,6 +5,7 @@ import { IssuesExplorerClient } from "@/components/IssuesExplorerClient";
 import { LoadingState, SampleBanner } from "@/components/ledger/LedgerPrimitives";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
 import { loadWorkspaceContext } from "@/features/workspace/loader";
+import { isGitHubIssuesEnabled } from "@/flags";
 import { LEDGER_STATE_COPY } from "@/lib/microcopy";
 
 export const metadata: Metadata = {
@@ -22,7 +23,10 @@ async function IssuesPageContent({
   const auditId = typeof sp.auditId === "string" ? sp.auditId : null;
   const forceSample = sp.sample === "1";
 
-  const ctx = await loadWorkspaceContext({ auditId, forceSample });
+  const [ctx, githubIssuesEnabled] = await Promise.all([
+    loadWorkspaceContext({ auditId, forceSample }),
+    isGitHubIssuesEnabled(),
+  ]);
   const initialFilters = {
     q: typeof sp.q === "string" ? sp.q : undefined,
     category: typeof sp.category === "string" ? sp.category : undefined,
@@ -76,6 +80,7 @@ async function IssuesPageContent({
         findings={ctx.findings}
         auditId={ctx.audit?.id ?? null}
         initialFilters={initialFilters}
+        githubIssuesEnabled={githubIssuesEnabled}
       />
     </div>
   );

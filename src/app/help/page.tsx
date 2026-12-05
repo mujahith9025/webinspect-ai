@@ -92,6 +92,52 @@ export default function HelpPage() {
           </p>
         </section>
 
+        <section className="space-y-3 border-b pb-6">
+          <h2 className="text-lg font-semibold">
+            4. Scheduled Audits, Alerts &amp; Channels
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Configure daily, weekly, or monthly audits in your timezone (default{" "}
+            <code>Asia/Kolkata</code>) on{" "}
+            <Link href="/schedules" className="underline text-[var(--ink)]">
+              Schedules
+            </Link>
+            . Audits deduplicate by time slot, never overlap on the same project, and
+            auto-pause after repeated consecutive failures. Review noise-controlled
+            regression alerts, email/webhook/chat channel settings, and weekly digests
+            on{" "}
+            <Link href="/alerts" className="underline text-[var(--ink)]">
+              Alerts
+            </Link>
+            .
+          </p>
+        </section>
+
+        <section className="space-y-3 border-b pb-6">
+          <h2 className="text-lg font-semibold">
+            5. GitHub Issues Work Orders, Site Structure &amp; AI Search Readiness
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Connect your own GitHub account on{" "}
+            <Link href="/settings" className="underline text-[var(--ink)]">
+              Settings
+            </Link>{" "}
+            to export single, grouped, or batched findings as deduplicated GitHub issues
+            with verified webhook sync (closed issues move to{" "}
+            <code>awaiting_verification</code> until re-checked). Explore internal link
+            depth, orphans, and audit comparisons in{" "}
+            <Link href="/structure" className="underline text-[var(--ink)]">
+              Site Structure Map
+            </Link>
+            , and audit RFC 9309 crawler rules, pre-JS vs rendered content diffs,
+            JSON-LD parity, and draft <code>robots.txt</code> rules inside{" "}
+            <Link href="/ai-readiness" className="underline text-[var(--ink)]">
+              AI Search Readiness
+            </Link>{" "}
+            (kept strictly separate from your numeric SiteCore health score).
+          </p>
+        </section>
+
         <div className="flex flex-wrap gap-3 font-mono-ledger text-xs">
           <Link
             href="/rules"

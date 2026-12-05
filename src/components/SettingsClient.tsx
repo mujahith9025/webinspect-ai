@@ -8,7 +8,13 @@ import { LedgerToast } from "@/components/ledger/LedgerOverlays";
 import { ErrorState, LedgerButton } from "@/components/ledger/LedgerPrimitives";
 import type { MicrocopyNotice } from "@/lib/microcopy";
 
-export function SettingsClient({ signedInEmail }: { signedInEmail?: string | null }) {
+export function SettingsClient({
+  signedInEmail,
+  githubIssuesEnabled = true,
+}: {
+  signedInEmail?: string | null;
+  githubIssuesEnabled?: boolean;
+}) {
   const router = useRouter();
   const [maxPages, setMaxPages] = useState("25");
   const [respectRobots, setRespectRobots] = useState(true);
@@ -124,7 +130,7 @@ export function SettingsClient({ signedInEmail }: { signedInEmail?: string | nul
         />
       </section>
 
-      {signedInEmail && <GitHubIntegrationPanel />}
+      {signedInEmail && githubIssuesEnabled && <GitHubIntegrationPanel />}
 
       {signedInEmail && (
         <section

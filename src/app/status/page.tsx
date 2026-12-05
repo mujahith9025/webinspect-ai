@@ -166,6 +166,47 @@ async function LiveSystemStatusContent() {
                 {ALERT_THRESHOLDS.maxQueueDepth}
               </p>
             </div>
+
+            <div className="border p-4 bg-[var(--paper)] space-y-1">
+              <p className="font-mono-ledger text-xs uppercase text-[var(--ink-muted)]">
+                MISSED SCHEDULES (24H)
+              </p>
+              <p className="ledger-numeral text-3xl font-semibold">
+                {snapshot.missedSchedules24h}
+              </p>
+              <p className="font-mono-ledger text-xs text-[var(--ink-muted)]">
+                {snapshot.autoPausedSchedulesCount} auto-paused · threshold &lt;{" "}
+                {ALERT_THRESHOLDS.maxMissedSchedules24h}
+              </p>
+            </div>
+
+            <div className="border p-4 bg-[var(--paper)] space-y-1">
+              <p className="font-mono-ledger text-xs uppercase text-[var(--ink-muted)]">
+                DELIVERY FAILURES (24H)
+              </p>
+              <p className="ledger-numeral text-3xl font-semibold">
+                {snapshot.deliveryFailureRatePct !== null
+                  ? `${snapshot.deliveryFailureRatePct}%`
+                  : "0%"}
+              </p>
+              <p className="font-mono-ledger text-xs text-[var(--ink-muted)]">
+                {snapshot.deliveriesFailed24h} failed out of{" "}
+                {snapshot.deliveriesTotal24h} deliveries
+              </p>
+            </div>
+
+            <div className="border p-4 bg-[var(--paper)] space-y-1">
+              <p className="font-mono-ledger text-xs uppercase text-[var(--ink-muted)]">
+                GITHUB EXPORT ERRORS (24H)
+              </p>
+              <p className="ledger-numeral text-3xl font-semibold">
+                {snapshot.githubExportErrors24h}
+              </p>
+              <p className="font-mono-ledger text-xs text-[var(--ink-muted)]">
+                Threshold &lt; {ALERT_THRESHOLDS.maxGitHubExportErrors24h} (exports +
+                webhooks)
+              </p>
+            </div>
           </div>
         )}
       </section>

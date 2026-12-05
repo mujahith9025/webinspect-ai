@@ -45,10 +45,12 @@ export function IssuesExplorerClient({
   findings: initialFindings,
   auditId = null,
   initialFilters = {},
+  githubIssuesEnabled = true,
 }: {
   findings: Finding[];
   auditId?: string | null;
   initialFilters?: InitialExplorerFilters;
+  githubIssuesEnabled?: boolean;
 }) {
   const { viewMode } = useWorkspaceView();
   const [statusOverrides, setStatusOverrides] = useState<
@@ -524,22 +526,24 @@ export function IssuesExplorerClient({
             >
               Re-open
             </LedgerButton>
-            <LedgerButton
-              variant="primary"
-              disabled={bulkBusy || !auditId}
-              onClick={() => {
-                const selected = findings.filter((f) =>
-                  checkedIds.has(f.id ?? f.ruleId)
-                );
-                setGithubModalState({
-                  open: true,
-                  findings: selected,
-                  mode: "batch",
-                });
-              }}
-            >
-              Export to GitHub
-            </LedgerButton>
+            {githubIssuesEnabled && (
+              <LedgerButton
+                variant="primary"
+                disabled={bulkBusy || !auditId}
+                onClick={() => {
+                  const selected = findings.filter((f) =>
+                    checkedIds.has(f.id ?? f.ruleId)
+                  );
+                  setGithubModalState({
+                    open: true,
+                    findings: selected,
+                    mode: "batch",
+                  });
+                }}
+              >
+                Export to GitHub
+              </LedgerButton>
+            )}
             <button
               type="button"
               onClick={() => setCheckedIds(new Set())}
@@ -770,21 +774,24 @@ export function IssuesExplorerClient({
                   )}
                 </span>
                 <div className="flex items-center gap-3">
-                  {auditId && active.id && !active.id.startsWith("sample-") && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setGithubModalState({
-                          open: true,
-                          findings: [active],
-                          mode: "single",
-                        })
-                      }
-                      className="font-mono-ledger text-xs underline underline-offset-4 hover:text-[var(--signal)] cursor-pointer"
-                    >
-                      GitHub Issue →
-                    </button>
-                  )}
+                  {githubIssuesEnabled &&
+                    auditId &&
+                    active.id &&
+                    !active.id.startsWith("sample-") && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGithubModalState({
+                            open: true,
+                            findings: [active],
+                            mode: "single",
+                          })
+                        }
+                        className="font-mono-ledger text-xs underline underline-offset-4 hover:text-[var(--signal)] cursor-pointer"
+                      >
+                        GitHub Issue →
+                      </button>
+                    )}
                   <Link
                     href={`/pages/${getPageSlugFromUrl(active.pageUrl)}${auditQuery}`}
                     className="font-mono-ledger text-xs underline underline-offset-4 hover:text-[var(--signal)]"
@@ -853,22 +860,25 @@ export function IssuesExplorerClient({
               codePatch={viewMode === "developer" ? active.codePatch : undefined}
               critical={active.severity === "critical"}
             />
-            {auditId && active.id && !active.id.startsWith("sample-") && (
-              <LedgerButton
-                variant="secondary"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  setGithubModalState({
-                    open: true,
-                    findings: [active],
-                    mode: "single",
-                  });
-                }}
-                className="w-full justify-center"
-              >
-                Export to GitHub Work Order
-              </LedgerButton>
-            )}
+            {githubIssuesEnabled &&
+              auditId &&
+              active.id &&
+              !active.id.startsWith("sample-") && (
+                <LedgerButton
+                  variant="secondary"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setGithubModalState({
+                      open: true,
+                      findings: [active],
+                      mode: "single",
+                    });
+                  }}
+                  className="w-full justify-center"
+                >
+                  Export to GitHub Work Order
+                </LedgerButton>
+              )}
             <Link
               href={`/issues/${encodeURIComponent(active.ruleId)}${auditQuery}`}
               className="ledger-btn border border-[var(--ink)] px-3 py-2 font-mono-ledger text-xs uppercase rounded-[2px] block text-center bg-[var(--paper-elevated)]"

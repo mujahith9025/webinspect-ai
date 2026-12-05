@@ -10,6 +10,10 @@ import {
 import type { ExportableFindingInput } from "@/features/github/formatter";
 import { isGitHubIssuesEnabled } from "@/flags";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
+import {
+  emitProductionMetric,
+  logOperationalEvent,
+} from "@/lib/observability/telemetry";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const GitHubIssuesActionSchema = z.object({
@@ -236,9 +240,43 @@ export async function POST(request: NextRequest) {
       requestOrigin: request.nextUrl.origin,
     });
 
+    emitProductionMetric("github.export.completed", 1, {
+      outcome: summary.failedCount > 0 ? "partial_failure" : "success",
+      mode: parsed.data.mode,
+    });
+
+    if (summary.failedCount > 0) {
+      await admin.from("usage_events").insert({
+        user_id: user.id,
+        event_type: "github_export_error",
+        metadata: {
+          code: "PARTIAL_BATCH_FAILURE",
+          failedCount: summary.failedCount,
+          projectId: project.id,
+        },
+      });
+    }
+
     return NextResponse.json(summary);
   } catch (err) {
     if (err instanceof GitHubIntegrationError) {
+      if (err.code !== "public_repo_confirmation_required") {
+        emitProductionMetric("github.export.error", 1, { code: err.code });
+        logOperationalEvent("warn", "github.export_failed", {
+          code: err.code,
+          statusCode: err.statusCode,
+          projectId: project.id,
+        });
+        await admin.from("usage_events").insert({
+          user_id: user.id,
+          event_type: "github_export_error",
+          metadata: {
+            code: err.code,
+            statusCode: err.statusCode,
+            projectId: project.id,
+          },
+        });
+      }
       return NextResponse.json(
         {
           error: err.code.toUpperCase(),

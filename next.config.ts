@@ -23,7 +23,50 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
+    const cspValue = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://vercel.live",
+      "style-src 'self' 'unsafe-inline' https://vercel.live",
+      "img-src 'self' data: blob: https://*.supabase.co https://vercel.live https://vercel.com",
+      "font-src 'self' data: https://vercel.live https://assets.vercel.com",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ai-gateway.vercel.sh https://vercel.live wss://ws-us3.pusher.com",
+      "frame-src 'self' https://vercel.live",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self' https://github.com",
+      "frame-ancestors 'none'",
+    ].join("; ");
+
     return [
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: cspValue,
+          },
+          {
+            key: "X-Content-Type-Options",
+            value: "nosniff",
+          },
+          {
+            key: "X-Frame-Options",
+            value: "DENY",
+          },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains; preload",
+          },
+        ],
+      },
       {
         source: "/r/:path*",
         headers: [

@@ -60,16 +60,39 @@ export default function PrivacyPage() {
           </p>
         </section>
 
+        <section className="space-y-2 border-b pb-5">
+          <h2 className="text-lg font-semibold">
+            4. Integrations, Notification Tokens &amp; Crawler Probes
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Optional Version 2 integrations — including GitHub OAuth tokens, repository
+            webhook secrets, and Slack/Discord/webhook notification credentials — are
+            encrypted at rest with authenticated AES-256-GCM (
+            <code>TOKEN_ENCRYPTION_KEY</code>), verified via HMAC-SHA256 webhook
+            signatures, and scoped by strict Row-Level Security (
+            <code>auth.uid() = user_id</code>). Disconnecting GitHub or deleting a
+            notification channel deletes stored secrets immediately.
+          </p>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Exporting private inspection evidence to a public GitHub repository requires
+            explicit confirmation and escapes crawled snippets with accidental{" "}
+            <code>@mention</code> neutralization. AI Search Readiness captures pre-JS
+            static text alongside rendered DOM text and reads only public domain{" "}
+            <code>/robots.txt</code> and optional <code>/llms.txt</code> files through
+            the SSRF-pinned server fetcher.
+          </p>
+        </section>
+
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold">4. Account &amp; Data Deletion</h2>
+          <h2 className="text-lg font-semibold">5. Account &amp; Data Deletion</h2>
           <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
             Signed-in users can permanently delete tracked projects or their entire
             account at any time from{" "}
             <Link href="/settings" className="underline text-[var(--ink)]">
               Settings
             </Link>
-            , cascading immediately across all persisted findings, PDFs, screenshots,
-            and AI explanations.
+            , cascading immediately across all persisted findings, schedules, alerts,
+            integrations, PDFs, screenshots, and AI explanations.
           </p>
         </section>
       </div>

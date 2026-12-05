@@ -128,8 +128,11 @@ export async function claimGuestDataForUser(
     "images",
     "findings",
     "scores",
+    "performance_metrics",
+    "finding_comments",
     "ai_explanations",
     "reports",
+    "report_shares",
   ] as const;
 
   for (const table of childTables) {

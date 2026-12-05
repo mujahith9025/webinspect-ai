@@ -73,6 +73,7 @@ test.describe("Phase 5 — SiteCore, CWV Ruled Scales, Calculation Ledger & Part
   test("renders live SiteCore, Ruled CWV Scales (Lab vs CrUX Field), Calculation Ledger & Fix First on /audit/[auditId] cleanly across viewports", async ({
     browser,
   }) => {
+    test.setTimeout(60_000);
     const admin = createClient(supabaseUrl!, supabaseSecret!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });

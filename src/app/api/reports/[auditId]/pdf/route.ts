@@ -1,0 +1,156 @@
+import { metric } from "@vercel/functions";
+import { cookies } from "next/headers";
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { generateGroundedExecutiveSummary } from "@/features/ai/explainer";
+import {
+  buildGroundedExecutiveInput,
+  createSupabaseAiCacheStore,
+} from "@/features/ai/store";
+import { getAuthenticatedUser } from "@/features/auth/session";
+import {
+  authorizeAuditAccess,
+  createSupabaseAuditStore,
+} from "@/features/crawler/jobs";
+import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quota";
+import { generateInspectionPdfBytes } from "@/features/reports/pdf-generator";
+import { hydrateWorkspaceFromAudit } from "@/features/workspace/loader";
+import { LEDGER_ERRORS } from "@/lib/microcopy";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+function emitPdfMetric(name: string, value: number, tags: Record<string, string>) {
+  try {
+    metric(name, value, tags);
+  } catch {
+    // Active inside Vercel Runtime only
+  }
+}
+
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ auditId: string }> }
+) {
+  const startedAt = Date.now();
+  const { auditId } = await context.params;
+  if (!z.string().uuid().safeParse(auditId).success) {
+    return NextResponse.json(
+      {
+        error: LEDGER_ERRORS.NOT_FOUND.code,
+        happened: LEDGER_ERRORS.NOT_FOUND.happened,
+        nextAction: LEDGER_ERRORS.NOT_FOUND.nextAction,
+      },
+      { status: 404 }
+    );
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) {
+    return NextResponse.json(
+      {
+        error: "PDF_EXPORT_UNAVAILABLE",
+        happened: "Database credentials are unavailable to export PDF.",
+        nextAction: "Check server Supabase configuration and retry.",
+      },
+      { status: 503 }
+    );
+  }
+
+  const user = await getAuthenticatedUser();
+  const cookieStore = await cookies();
+  const verifiedGuest = verifyGuestTokenCookie(
+    cookieStore.get(GUEST_COOKIE_NAME)?.value
+  );
+
+  const store = createSupabaseAuditStore(admin);
+  const identity = {
+    userId: user?.id ?? null,
+    guestTokenHash: verifiedGuest?.tokenHash ?? null,
+  };
+
+  const auth = await authorizeAuditAccess(store, auditId, identity);
+  if (!auth.ok) {
+    const notice =
+      auth.code === "AUTH_REQUIRED"
+        ? LEDGER_ERRORS.AUTH_REQUIRED
+        : LEDGER_ERRORS.NOT_FOUND;
+    return NextResponse.json(
+      { error: notice.code, happened: notice.happened, nextAction: notice.nextAction },
+      { status: auth.status }
+    );
+  }
+
+  const workspace = await hydrateWorkspaceFromAudit(store, auth.audit, {
+    isAuthenticated: Boolean(user),
+    userEmail: user?.email ?? null,
+  });
+
+  const includeAi = request.nextUrl.searchParams.get("includeAi") !== "0";
+  let executiveSummary = null;
+  if (includeAi) {
+    try {
+      const execInput = buildGroundedExecutiveInput({
+        audit: auth.audit,
+        runSummary: workspace.runSummary,
+      });
+      const cacheStore = createSupabaseAiCacheStore(admin);
+      const summaryResult = await generateGroundedExecutiveSummary({
+        input: execInput,
+        userId: identity.userId,
+        guestTokenHash: identity.guestTokenHash,
+        cacheStore,
+      });
+      executiveSummary = summaryResult.data;
+    } catch {
+      // PDF export must still succeed cleanly if AI summary fails
+      executiveSummary = null;
+    }
+  }
+
+  const pdfBytes = await generateInspectionPdfBytes({
+    audit: auth.audit,
+    runSummary: workspace.runSummary,
+    performanceMetrics: workspace.performanceMetrics,
+    executiveSummary,
+    includeAiSummary: includeAi,
+  });
+
+  // Best-effort archival persistence to audit-reports storage bucket + reports table
+  try {
+    const storagePath = `audits/${auth.audit.id}/inspection-ledger.pdf`;
+    await admin.storage.from("audit-reports").upload(storagePath, pdfBytes, {
+      contentType: "application/pdf",
+      upsert: true,
+    });
+    await admin.from("reports").insert({
+      audit_id: auth.audit.id,
+      user_id: identity.userId,
+      format: "pdf",
+      storage_bucket: "audit-reports",
+      storage_path: storagePath,
+      byte_size: pdfBytes.byteLength,
+    });
+  } catch {
+    // Non-fatal: still stream PDF directly to user
+  }
+
+  let filenameHost = "site";
+  try {
+    filenameHost = new URL(auth.audit.target_url).hostname.replace(/[^a-zA-Z0-9.-]/g, "-");
+  } catch {
+    // fallback
+  }
+
+  emitPdfMetric("reports.pdf.latency_ms", Date.now() - startedAt, {
+    bytes: String(pdfBytes.byteLength),
+  });
+
+  return new NextResponse(Buffer.from(pdfBytes), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="webinspect-${filenameHost}-ledger.pdf"`,
+      "Cache-Control": "private, no-store",
+      "X-Robots-Tag": "noindex, nofollow, noarchive",
+    },
+  });
+}

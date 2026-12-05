@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { RULE_REGISTRY, RULE_REGISTRY_VERSION } from "@/analyzers/registry";
 import type { RuleCategory } from "@/analyzers/types";
@@ -21,8 +22,9 @@ const CATEGORY_TABS: ReadonlyArray<{ id: RuleCategory | "all"; label: string }> 
 ] as const;
 
 export function RuleLibraryClient() {
+  const searchParams = useSearchParams();
   const [category, setCategory] = useState<RuleCategory | "all">("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

@@ -425,11 +425,16 @@ export function LedgerTable<T>({
 }: {
   columns: LedgerColumn<T>[];
   rows: T[];
-  rowKey: (row: T) => string;
+  rowKey: (row: T, index: number) => string;
   caption?: string;
 }) {
   return (
-    <div className="overflow-x-auto border-t border-b">
+    <div
+      className="overflow-x-auto border-t border-b"
+      tabIndex={0}
+      role="region"
+      aria-label={caption ?? "Inspection ledger table"}
+    >
       <table className="w-full border-collapse text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
@@ -448,8 +453,8 @@ export function LedgerTable<T>({
           </tr>
         </thead>
         <tbody className="divide-y">
-          {rows.map((row) => (
-            <tr key={rowKey(row)} className="hover:bg-[var(--paper-elevated)]">
+          {rows.map((row, index) => (
+            <tr key={rowKey(row, index)} className="hover:bg-[var(--paper-elevated)]">
               {columns.map((col) => (
                 <td
                   key={col.key}

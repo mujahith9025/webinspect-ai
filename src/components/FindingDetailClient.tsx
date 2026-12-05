@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { getRuleMeta } from "@/analyzers/registry";
 import { AiMarginExplanation } from "@/components/AiMarginExplanation";
+import { GitHubExportWorkOrderModal } from "@/components/GitHubExportWorkOrderModal";
 import { EvidenceBlock, MarginNote } from "@/components/ledger/LedgerDataDisplay";
 import { LedgerDrawer, LedgerToast } from "@/components/ledger/LedgerOverlays";
 import {
@@ -42,6 +43,18 @@ export function FindingDetailClient({
 
   const active = occurrences[selectedIdx] ?? occurrences[0];
   const ruleMeta = getRuleMeta(ruleId);
+  const [githubDrawerOpen, setGithubDrawerOpen] = useState(false);
+  const [linkedIssueBadge, setLinkedIssueBadge] = useState<{
+    issueNumber: number;
+    issueUrl: string;
+  } | null>(
+    active.githubIssueNumber && active.githubIssueUrl
+      ? {
+          issueNumber: active.githubIssueNumber,
+          issueUrl: active.githubIssueUrl,
+        }
+      : null
+  );
 
   const [statusInput, setStatusInput] = useState<FindingResolutionStatus>(
     active?.status ?? "open"
@@ -224,8 +237,18 @@ export function FindingDetailClient({
               {active.category}
             </span>
             <span className="font-mono-ledger text-xs uppercase border px-2 py-0.5 rounded-[2px] bg-[var(--paper-elevated)]">
-              STATUS: {active.status ?? "open"}
+              STATUS: {(active.status ?? "open").replace("_", " ")}
             </span>
+            {linkedIssueBadge && (
+              <a
+                href={linkedIssueBadge.issueUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono-ledger text-xs uppercase border border-[var(--ink)] px-2 py-0.5 rounded-[2px] bg-[var(--paper)] hover:text-[var(--signal)]"
+              >
+                GITHUB #{linkedIssueBadge.issueNumber}
+              </a>
+            )}
             <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">
               EFFORT: {active.effort.toUpperCase()} · {occurrences.length} AFFECTED{" "}
               {occurrences.length === 1 ? "LOCATION" : "LOCATIONS"}
@@ -245,13 +268,23 @@ export function FindingDetailClient({
 
         <div className="flex flex-wrap gap-2 shrink-0">
           {isPersisted && (
-            <LedgerButton
-              variant="primary"
-              disabled={verifying}
-              onClick={handleVerifySingle}
-            >
-              {verifying ? "Verifying Live URL..." : "Verify Single Fix"}
-            </LedgerButton>
+            <>
+              <LedgerButton
+                variant="primary"
+                disabled={verifying}
+                onClick={handleVerifySingle}
+              >
+                {verifying ? "Verifying Live URL..." : "Verify Single Fix"}
+              </LedgerButton>
+              <LedgerButton
+                variant="secondary"
+                onClick={() => setGithubDrawerOpen(true)}
+              >
+                {linkedIssueBadge
+                  ? `GitHub #${linkedIssueBadge.issueNumber}`
+                  : "Export to GitHub"}
+              </LedgerButton>
+            </>
           )}
           <Link
             href={`/pages/${pagePathToSlug(routePath)}${auditQuery}`}
@@ -339,6 +372,7 @@ export function FindingDetailClient({
                     className="w-full min-h-[40px] border border-[var(--ink)] bg-[var(--paper-elevated)] px-2.5 text-xs font-mono-ledger rounded-[2px]"
                   >
                     <option value="open">Open</option>
+                    <option value="awaiting_verification">Awaiting Verification</option>
                     <option value="fixed">Fixed</option>
                     <option value="ignored">Ignored</option>
                   </select>
@@ -555,6 +589,26 @@ export function FindingDetailClient({
           />
         </div>
       </LedgerDrawer>
+
+      <GitHubExportWorkOrderModal
+        open={githubDrawerOpen}
+        auditId={auditId}
+        findings={occurrences.length > 1 ? occurrences : [active]}
+        defaultMode={occurrences.length > 1 ? "grouped" : "single"}
+        onClose={() => setGithubDrawerOpen(false)}
+        onExportCompleted={(summary) => {
+          const hit = summary.results.find((r) => r.issueNumber !== null && r.issueUrl);
+          if (hit && hit.issueNumber !== null && hit.issueUrl) {
+            setLinkedIssueBadge({
+              issueNumber: hit.issueNumber,
+              issueUrl: hit.issueUrl,
+            });
+          }
+          setToast(
+            `GitHub dispatch: ${summary.createdCount} created, ${summary.deduplicatedCount} linked.`
+          );
+        }}
+      />
 
       <LedgerToast
         open={Boolean(toast)}

@@ -302,6 +302,7 @@ export async function hydrateWorkspaceFromAudit(
     previousScores,
     performanceMetrics,
     rawComments,
+    projectIssueLinks,
   ] = await Promise.all([
     store.listPages(targetAudit.id),
     store.listLinks ? store.listLinks(targetAudit.id) : Promise.resolve([]),
@@ -317,9 +318,45 @@ export async function hydrateWorkspaceFromAudit(
     store.listCommentsForAudit
       ? store.listCommentsForAudit(targetAudit.id)
       : Promise.resolve([]),
+    targetAudit.project_id && store.listIssueLinksForProject
+      ? store.listIssueLinksForProject(targetAudit.project_id)
+      : Promise.resolve([]),
   ]);
 
-  const findings = rawFindings.map(mapPersistedFindingToView);
+  const issueLinkByFindingId = new Map<
+    string,
+    {
+      github_issue_number: number;
+      github_issue_url: string;
+      sync_status: Finding["githubSyncStatus"];
+    }
+  >();
+  const issueLinkByRuleId = new Map<
+    string,
+    {
+      github_issue_number: number;
+      github_issue_url: string;
+      sync_status: Finding["githubSyncStatus"];
+    }
+  >();
+  for (const link of projectIssueLinks) {
+    if (link.finding_id) {
+      issueLinkByFindingId.set(link.finding_id, link);
+    }
+    issueLinkByRuleId.set(link.rule_id, link);
+  }
+
+  const findings = rawFindings.map((row) => {
+    const view = mapPersistedFindingToView(row);
+    const linked =
+      issueLinkByFindingId.get(row.id) ?? issueLinkByRuleId.get(row.rule_id);
+    if (linked) {
+      view.githubIssueNumber = linked.github_issue_number;
+      view.githubIssueUrl = linked.github_issue_url;
+      view.githubSyncStatus = linked.sync_status;
+    }
+    return view;
+  });
   const scoreMap = new Map(scores.map((s) => [s.category, s]));
   const prevScoreMap = new Map(previousScores.map((s) => [s.category, s]));
   const categoryDeltas: Record<string, WorkspaceCategoryDelta> = {};

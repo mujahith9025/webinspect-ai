@@ -76,6 +76,26 @@ export async function POST(
     );
   }
 
+  // If live recheck confirmed the fix, advance any linked GitHub issue awaiting verification -> fixed
+  // once no open/awaiting_verification occurrences of that rule remain in this audit.
+  if (verification.outcome === "passed" && updated.status === "fixed") {
+    const { data: remainingOpen } = await auth.admin
+      .from("findings")
+      .select("id")
+      .eq("audit_id", auth.finding.audit_id)
+      .eq("rule_id", auth.finding.rule_id)
+      .in("status", ["open", "awaiting_verification"])
+      .limit(1);
+
+    if (!remainingOpen || remainingOpen.length === 0) {
+      await auth.admin
+        .from("issue_links")
+        .update({ sync_status: "fixed" })
+        .eq("rule_id", auth.finding.rule_id)
+        .in("sync_status", ["linked", "awaiting_verification"]);
+    }
+  }
+
   return NextResponse.json({
     verification,
     finding: updated,

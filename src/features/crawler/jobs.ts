@@ -178,7 +178,7 @@ export interface PersistedFindingRow {
     before: string;
     after: string;
   } | null;
-  status?: "open" | "fixed" | "ignored";
+  status?: "open" | "fixed" | "ignored" | "awaiting_verification";
   status_reason?: string | null;
   status_updated_at?: string | null;
   verified_at?: string | null;
@@ -418,6 +418,21 @@ export interface AuditPersistenceStore {
   listLinks?(auditId: string): Promise<PersistedLinkRow[]>;
   listImages?(auditId: string): Promise<PersistedImageRow[]>;
   listCommentsForAudit?(auditId: string): Promise<PersistedFindingCommentRow[]>;
+  listIssueLinksForProject?(projectId: string): Promise<
+    Array<{
+      finding_id: string | null;
+      rule_id: string;
+      github_issue_number: number;
+      github_issue_url: string;
+      issue_state: "open" | "closed";
+      sync_status:
+        | "linked"
+        | "awaiting_verification"
+        | "fixed"
+        | "repo_deleted"
+        | "access_revoked";
+    }>
+  >;
   listAuditsForIdentity?(identity: {
     userId: string | null;
     guestTokenHash: string | null;
@@ -1485,6 +1500,29 @@ export function createSupabaseAuditStore(
         .order("created_at", { ascending: true });
       if (error || !data) return [];
       return data as PersistedFindingCommentRow[];
+    },
+
+    async listIssueLinksForProject(projectId) {
+      const { data, error } = await adminClient
+        .from("issue_links")
+        .select(
+          "finding_id, rule_id, github_issue_number, github_issue_url, issue_state, sync_status"
+        )
+        .eq("project_id", projectId);
+      if (error || !data) return [];
+      return data as Array<{
+        finding_id: string | null;
+        rule_id: string;
+        github_issue_number: number;
+        github_issue_url: string;
+        issue_state: "open" | "closed";
+        sync_status:
+          | "linked"
+          | "awaiting_verification"
+          | "fixed"
+          | "repo_deleted"
+          | "access_revoked";
+      }>;
     },
 
     async listAuditsForIdentity(identity) {

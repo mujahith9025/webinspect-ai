@@ -19,6 +19,8 @@ export const PROTECTED_API_PREFIXES = [
   "/api/schedules",
   "/api/alerts",
   "/api/notifications/channels",
+  "/api/integrations",
+  "/api/github",
 ] as const;
 
 export const LEDGER_CONTENT_SECURITY_POLICY = [

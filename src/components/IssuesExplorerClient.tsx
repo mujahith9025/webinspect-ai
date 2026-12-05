@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { GitHubExportWorkOrderModal } from "@/components/GitHubExportWorkOrderModal";
 import { EvidenceBlock, MarginNote } from "@/components/ledger/LedgerDataDisplay";
 import { LedgerDrawer, LedgerToast } from "@/components/ledger/LedgerOverlays";
 import {
@@ -90,6 +91,14 @@ export function IssuesExplorerClient({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [githubModalState, setGithubModalState] = useState<{
+    open: boolean;
+    findings: Finding[];
+    mode: "single" | "grouped" | "batch";
+  }>({ open: false, findings: [], mode: "single" });
+  const [linkedIssueBadges, setLinkedIssueBadges] = useState<
+    Record<string, { issueNumber: number; issueUrl: string }>
+  >({});
 
   // Shareable filter URL sync cleanly via replaceState
   useEffect(() => {
@@ -405,6 +414,7 @@ export function IssuesExplorerClient({
             >
               <option value="all">All Statuses</option>
               <option value="open">Open</option>
+              <option value="awaiting_verification">Awaiting Verification</option>
               <option value="fixed">Fixed</option>
               <option value="ignored">Ignored</option>
             </select>
@@ -513,6 +523,22 @@ export function IssuesExplorerClient({
               onClick={() => applyBulkStatus("open")}
             >
               Re-open
+            </LedgerButton>
+            <LedgerButton
+              variant="primary"
+              disabled={bulkBusy || !auditId}
+              onClick={() => {
+                const selected = findings.filter((f) =>
+                  checkedIds.has(f.id ?? f.ruleId)
+                );
+                setGithubModalState({
+                  open: true,
+                  findings: selected,
+                  mode: "batch",
+                });
+              }}
+            >
+              Export to GitHub
             </LedgerButton>
             <button
               type="button"
@@ -645,6 +671,25 @@ export function IssuesExplorerClient({
                               >
                                 {item.ruleId}
                               </Link>
+                              {(linkedIssueBadges[item.ruleId]?.issueNumber ??
+                                item.githubIssueNumber) !== undefined && (
+                                <a
+                                  href={
+                                    linkedIssueBadges[item.ruleId]?.issueUrl ??
+                                    item.githubIssueUrl ??
+                                    "#"
+                                  }
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  title="Linked GitHub Issue"
+                                  className="ml-1.5 inline-block border border-[var(--ink)] bg-[var(--paper-elevated)] px-1 py-0.5 text-[10px] font-mono-ledger hover:text-[var(--signal)]"
+                                >
+                                  #
+                                  {linkedIssueBadges[item.ruleId]?.issueNumber ??
+                                    item.githubIssueNumber}
+                                </a>
+                              )}
                               <span className="block text-[10px] font-normal text-[var(--ink-muted)] uppercase">
                                 {item.category}
                               </span>
@@ -663,10 +708,12 @@ export function IssuesExplorerClient({
                                     ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]"
                                     : itemStatus === "ignored"
                                       ? "border-[var(--ink-muted)] text-[var(--ink-muted)]"
-                                      : "border-[var(--signal)] text-[var(--signal)]"
+                                      : itemStatus === "awaiting_verification"
+                                        ? "border-[var(--ink)] bg-[var(--paper-elevated)] text-[var(--ink)]"
+                                        : "border-[var(--signal)] text-[var(--signal)]"
                                 }`}
                               >
-                                {itemStatus}
+                                {itemStatus.replace("_", " ")}
                               </span>
                             </td>
                             <td className="p-2.5 align-top">
@@ -702,9 +749,42 @@ export function IssuesExplorerClient({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                 <span className="font-mono-ledger text-xs uppercase tracking-wider text-[var(--ink-muted)]">
-                  EVIDENCE // {active.ruleId} ({active.status ?? "open"})
+                  EVIDENCE // {active.ruleId} (
+                  {(active.status ?? "open").replace("_", " ")})
+                  {(linkedIssueBadges[active.ruleId]?.issueNumber ??
+                    active.githubIssueNumber) !== undefined && (
+                    <a
+                      href={
+                        linkedIssueBadges[active.ruleId]?.issueUrl ??
+                        active.githubIssueUrl ??
+                        "#"
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ml-2 border border-[var(--ink)] px-1.5 py-0.5 text-[10px] text-[var(--ink)] hover:text-[var(--signal)]"
+                    >
+                      GH #
+                      {linkedIssueBadges[active.ruleId]?.issueNumber ??
+                        active.githubIssueNumber}
+                    </a>
+                  )}
                 </span>
                 <div className="flex items-center gap-3">
+                  {auditId && active.id && !active.id.startsWith("sample-") && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGithubModalState({
+                          open: true,
+                          findings: [active],
+                          mode: "single",
+                        })
+                      }
+                      className="font-mono-ledger text-xs underline underline-offset-4 hover:text-[var(--signal)] cursor-pointer"
+                    >
+                      GitHub Issue →
+                    </button>
+                  )}
                   <Link
                     href={`/pages/${getPageSlugFromUrl(active.pageUrl)}${auditQuery}`}
                     className="font-mono-ledger text-xs underline underline-offset-4 hover:text-[var(--signal)]"
@@ -773,6 +853,22 @@ export function IssuesExplorerClient({
               codePatch={viewMode === "developer" ? active.codePatch : undefined}
               critical={active.severity === "critical"}
             />
+            {auditId && active.id && !active.id.startsWith("sample-") && (
+              <LedgerButton
+                variant="secondary"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setGithubModalState({
+                    open: true,
+                    findings: [active],
+                    mode: "single",
+                  });
+                }}
+                className="w-full justify-center"
+              >
+                Export to GitHub Work Order
+              </LedgerButton>
+            )}
             <Link
               href={`/issues/${encodeURIComponent(active.ruleId)}${auditQuery}`}
               className="ledger-btn border border-[var(--ink)] px-3 py-2 font-mono-ledger text-xs uppercase rounded-[2px] block text-center bg-[var(--paper-elevated)]"
@@ -782,6 +878,31 @@ export function IssuesExplorerClient({
           </div>
         )}
       </LedgerDrawer>
+
+      <GitHubExportWorkOrderModal
+        open={githubModalState.open}
+        auditId={auditId}
+        findings={githubModalState.findings}
+        defaultMode={githubModalState.mode}
+        onClose={() => setGithubModalState((prev) => ({ ...prev, open: false }))}
+        onExportCompleted={(summary) => {
+          setLinkedIssueBadges((prev) => {
+            const next = { ...prev };
+            for (const item of summary.results) {
+              if (item.issueNumber !== null && item.issueUrl) {
+                next[item.ruleId] = {
+                  issueNumber: item.issueNumber,
+                  issueUrl: item.issueUrl,
+                };
+              }
+            }
+            return next;
+          });
+          setToast(
+            `GitHub export: ${summary.createdCount} created, ${summary.deduplicatedCount} deduplicated, ${summary.failedCount} failed.`
+          );
+        }}
+      />
 
       <LedgerToast
         open={Boolean(toast)}

@@ -92,7 +92,8 @@ export const SITE_CORE_LAYERS: readonly CategoryWeightSpec[] = [
   },
 ] as const;
 
-export type FindingResolutionStatus = "open" | "fixed" | "ignored";
+export type FindingResolutionStatus =
+  "open" | "fixed" | "ignored" | "awaiting_verification";
 
 export type FindingVerifyOutcome =
   "passed" | "still_failing" | "not_measured" | "error";
@@ -120,6 +121,9 @@ export interface Finding {
   verifyOutcome?: FindingVerifyOutcome | null;
   verifyDetail?: string | null;
   commentCount?: number;
+  githubIssueNumber?: number | null;
+  githubIssueUrl?: string | null;
+  githubSyncStatus?: string | null;
   isScored?: boolean;
   pageUrl: string;
   selector: string;

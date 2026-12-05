@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { GitHubIntegrationPanel } from "@/components/GitHubIntegrationPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LedgerToast } from "@/components/ledger/LedgerOverlays";
 import { ErrorState, LedgerButton } from "@/components/ledger/LedgerPrimitives";
@@ -122,6 +123,8 @@ export function SettingsClient({ signedInEmail }: { signedInEmail?: string | nul
           onDismiss={() => setToastOpen(false)}
         />
       </section>
+
+      {signedInEmail && <GitHubIntegrationPanel />}
 
       {signedInEmail && (
         <section

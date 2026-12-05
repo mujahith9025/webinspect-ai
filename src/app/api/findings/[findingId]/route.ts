@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authorizeFindingAccess } from "@/features/workspace/finding-auth";
 
 const UpdateStatusSchema = z.object({
-  status: z.enum(["open", "fixed", "ignored"]),
+  status: z.enum(["open", "fixed", "ignored", "awaiting_verification"]),
   statusReason: z.string().trim().max(500).optional().nullable(),
 });
 

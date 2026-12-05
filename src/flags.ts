@@ -2,6 +2,7 @@ import { vercelAdapter } from "@flags-sdk/vercel";
 import { flag } from "flags/next";
 
 export const SCHEDULED_AUDITS_FLAG_KEY = "scheduled-audits-enabled" as const;
+export const GITHUB_ISSUES_FLAG_KEY = "github-issues-enabled" as const;
 
 const hasVercelFlagAuth = Boolean(
   process.env.FLAGS?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim()
@@ -48,6 +49,52 @@ export async function isScheduledAuditsEnabled(): Promise<boolean> {
 
   try {
     return Boolean(await scheduledAuditsEnabledFlag());
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Master kill switch for Phase 11 GitHub Issues Integration
+ * (OAuth/App connect, repo mapping, issue export, and webhook sync).
+ */
+export const githubIssuesEnabledFlag = flag<boolean>({
+  key: GITHUB_ISSUES_FLAG_KEY,
+  description:
+    "Controls Phase 11 GitHub repository mapping, issue export, and webhook status sync.",
+  defaultValue: true,
+  options: [
+    { label: "Enabled", value: true },
+    { label: "Disabled", value: false },
+  ],
+  ...(hasVercelFlagAuth
+    ? { adapter: vercelAdapter<boolean, Record<string, never>>() }
+    : {
+        decide() {
+          const override = process.env.GITHUB_ISSUES_ENABLED?.trim().toLowerCase();
+          if (override === "false" || override === "0") {
+            return false;
+          }
+          return true;
+        },
+      }),
+});
+
+/**
+ * Safe evaluator usable across App Router pages, API routes, background workers,
+ * and Vitest unit suites. Always checks the explicit runtime kill switch env override first.
+ */
+export async function isGitHubIssuesEnabled(): Promise<boolean> {
+  const envOverride = process.env.GITHUB_ISSUES_ENABLED?.trim().toLowerCase();
+  if (envOverride === "false" || envOverride === "0") {
+    return false;
+  }
+  if (envOverride === "true" || envOverride === "1") {
+    return true;
+  }
+
+  try {
+    return Boolean(await githubIssuesEnabledFlag());
   } catch {
     return true;
   }

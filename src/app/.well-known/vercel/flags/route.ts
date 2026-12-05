@@ -1,7 +1,7 @@
 import { getProviderData } from "@flags-sdk/vercel";
 import { createFlagsDiscoveryEndpoint } from "flags/next";
-import { scheduledAuditsEnabledFlag } from "../../../../flags";
+import { githubIssuesEnabledFlag, scheduledAuditsEnabledFlag } from "../../../../flags";
 
 export const GET = createFlagsDiscoveryEndpoint(async () => {
-  return getProviderData({ scheduledAuditsEnabledFlag });
+  return getProviderData({ scheduledAuditsEnabledFlag, githubIssuesEnabledFlag });
 });

@@ -138,6 +138,25 @@ export default function HelpPage() {
           </p>
         </section>
 
+        <section className="space-y-3 border-b pb-6">
+          <h2 className="text-lg font-semibold">
+            6. Ask Your Audit Enquiry Sheet (/ask)
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Open{" "}
+            <Link href="/ask" className="underline text-[var(--ink)]">
+              Enquiry Sheet (/ask)
+            </Link>{" "}
+            to ask plain-language questions (&ldquo;What should we fix first?&rdquo;,
+            &ldquo;Why did the score change?&rdquo;, &ldquo;Which pages share a
+            problem?&rdquo;). Queries run strictly through four parameterized read-only
+            tools scoped by Row Level Security, cite findings and page URLs in the
+            margin, state <code>the audit does not show this</code> when evidence is
+            absent, and require explicit user confirmation before any Action Draft (task
+            list, fix plan, client email) is copied or opened.
+          </p>
+        </section>
+
         <div className="flex flex-wrap gap-3 font-mono-ledger text-xs">
           <Link
             href="/rules"

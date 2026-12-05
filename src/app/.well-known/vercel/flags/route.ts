@@ -2,6 +2,7 @@ import { getProviderData } from "@flags-sdk/vercel";
 import { createFlagsDiscoveryEndpoint } from "flags/next";
 import {
   aiReadinessEnabledFlag,
+  askYourAuditEnabledFlag,
   githubIssuesEnabledFlag,
   scheduledAuditsEnabledFlag,
   siteStructureMapEnabledFlag,
@@ -13,5 +14,6 @@ export const GET = createFlagsDiscoveryEndpoint(async () => {
     githubIssuesEnabledFlag,
     siteStructureMapEnabledFlag,
     aiReadinessEnabledFlag,
+    askYourAuditEnabledFlag,
   });
 });

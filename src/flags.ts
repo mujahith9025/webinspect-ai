@@ -6,6 +6,7 @@ export const SCHEDULED_AUDITS_FLAG_KEY = "scheduled-audits-enabled" as const;
 export const GITHUB_ISSUES_FLAG_KEY = "github-issues-enabled" as const;
 export const SITE_STRUCTURE_MAP_FLAG_KEY = "site-structure-map-enabled" as const;
 export const AI_READINESS_FLAG_KEY = "ai-readiness-enabled" as const;
+export const ASK_YOUR_AUDIT_FLAG_KEY = "ask-your-audit-enabled" as const;
 
 export type V2RolloutStage = "off" | "owner" | "test_users" | "everyone";
 
@@ -178,6 +179,24 @@ export const aiReadinessEnabledFlag = flag<boolean, WebInspectEntities>({
     : { decide: buildFallbackDecider("AI_READINESS_ENABLED") }),
 });
 
+/**
+ * Master kill switch & staged rollout flag for Version 3 Phase 15 Ask Your Audit.
+ */
+export const askYourAuditEnabledFlag = flag<boolean, WebInspectEntities>({
+  key: ASK_YOUR_AUDIT_FLAG_KEY,
+  description:
+    "Controls Phase 15 Ask Your Audit enquiry sheet, read-only typed tools, saved enquiries, action drafts, and team chat /ask access.",
+  defaultValue: true,
+  options: [
+    { label: "Enabled", value: true },
+    { label: "Disabled", value: false },
+  ],
+  identify: identifyWebInspectUser,
+  ...(hasVercelFlagAuth
+    ? { adapter: vercelAdapter<boolean, WebInspectEntities>() }
+    : { decide: buildFallbackDecider("ASK_YOUR_AUDIT_ENABLED") }),
+});
+
 async function evaluateTargetedFlag(
   flagDef: typeof scheduledAuditsEnabledFlag,
   envVarName: string,
@@ -263,6 +282,16 @@ export async function isAiReadinessEnabled(
   return evaluateTargetedFlag(aiReadinessEnabledFlag, "AI_READINESS_ENABLED", context);
 }
 
+export async function isAskYourAuditEnabled(
+  context?: FlagEvaluationContext
+): Promise<boolean> {
+  return evaluateTargetedFlag(
+    askYourAuditEnabledFlag,
+    "ASK_YOUR_AUDIT_ENABLED",
+    context
+  );
+}
+
 export interface V2FlagStates {
   scheduledAudits: boolean;
   githubIssues: boolean;
@@ -280,5 +309,10 @@ export async function getAllV2FlagStates(
       isSiteStructureMapEnabled(context),
       isAiReadinessEnabled(context),
     ]);
-  return { scheduledAudits, githubIssues, siteStructureMap, aiReadiness };
+  return {
+    scheduledAudits,
+    githubIssues,
+    siteStructureMap,
+    aiReadiness,
+  };
 }

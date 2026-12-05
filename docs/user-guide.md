@@ -50,3 +50,9 @@
 
 - **Documented Standards vs Experimental Conventions:** Evaluates `robots.txt` access per documented AI crawler split by purpose (`search`, `user_request`, `training`) using RFC 9309 precedence, `<meta name="robots">` / `X-Robots-Tag` snippet directives (`noindex`, `nosnippet`, `max-snippet`, `data-nosnippet`), pre-JS static HTML vs JS-rendered DOM content diffs, JSON-LD visible content matches, and clarity signals.
 - **Strict Separation & Zero Ranking Promises:** AI Search Readiness is a standalone checklist and never alters your numeric `SiteCore` health score. Optional files like `/llms.txt` are labelled `EXPERIMENTAL · NO PENALTY`, and `robots.txt` drafts generated in the workbench are **never applied automatically**.
+
+## 8. Ask Your Audit (`/ask`, `SHEET 17`)
+
+- **Enquiry Sheet (Not a Chat Window):** Ask plain-language questions such as *"What should we fix first?"*, *"Why did the score change?"*, or *"Which pages share a problem?"*. Questions appear as headings, answers render as numbered entries, and citations anchor directly to **Margin Evidence** linking each rule and URL.
+- **Fixed Typed Read-Only Tools & Row Level Security:** Answers are backed strictly by four parameterized tools (`getFindings`, `getPages`, `getScores`, `getComparisons`) scoped by Supabase Row Level Security. Free-form SQL and prompt overrides are blocked automatically, and missing or unmeasured facts respond explicitly with *"the audit does not show this"*.
+- **Unconfirmed Action Drafts & Team Chat:** Each enquiry can generate a draft **Task List**, **Fix Plan**, or **Client Email**. Nothing is ever sent or modified without your explicit confirmation checkbox and button click. Linked Slack/Discord workspaces can invoke signed `/api/chat/ask` requests under the channel owner's exact RLS scope.

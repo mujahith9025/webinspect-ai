@@ -64,6 +64,7 @@ export function OverviewWorkspaceClient({
     siteStructureMap: true,
     aiReadiness: true,
   },
+  askYourAuditEnabled = true,
 }: {
   run: InspectionRunSummary;
   audit: AuditRecord | null;
@@ -72,6 +73,7 @@ export function OverviewWorkspaceClient({
   performanceMetrics: PersistedPerformanceMetricRow[];
   isSample: boolean;
   v2Flags?: V2FlagStates;
+  askYourAuditEnabled?: boolean;
 }) {
   const router = useRouter();
   const { viewMode } = useWorkspaceView();
@@ -314,6 +316,14 @@ export function OverviewWorkspaceClient({
               className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
             >
               AI Search Readiness
+            </Link>
+          )}
+          {askYourAuditEnabled && (
+            <Link
+              href={`/ask${auditQuery}`}
+              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+            >
+              Ask Your Audit
             </Link>
           )}
           <Link

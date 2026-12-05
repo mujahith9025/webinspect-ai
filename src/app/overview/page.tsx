@@ -4,7 +4,7 @@ import { OverviewWorkspaceClient } from "@/components/OverviewWorkspaceClient";
 import { LoadingState } from "@/components/ledger/LedgerPrimitives";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
 import { loadWorkspaceContext } from "@/features/workspace/loader";
-import { getAllV2FlagStates } from "@/flags";
+import { getAllV2FlagStates, isAskYourAuditEnabled } from "@/flags";
 
 export const metadata: Metadata = {
   title: "Overview | WebInspect AI",
@@ -21,9 +21,10 @@ async function OverviewContent({
   const auditId = typeof sp.auditId === "string" ? sp.auditId : null;
   const forceSample = sp.sample === "1";
 
-  const [ctx, v2Flags] = await Promise.all([
+  const [ctx, v2Flags, askYourAuditEnabled] = await Promise.all([
     loadWorkspaceContext({ auditId, forceSample }),
     getAllV2FlagStates(),
+    isAskYourAuditEnabled(),
   ]);
 
   return (
@@ -35,6 +36,7 @@ async function OverviewContent({
       performanceMetrics={ctx.performanceMetrics}
       isSample={ctx.isSample}
       v2Flags={v2Flags}
+      askYourAuditEnabled={askYourAuditEnabled}
     />
   );
 }

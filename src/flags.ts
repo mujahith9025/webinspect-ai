@@ -25,7 +25,10 @@ export interface FlagEvaluationContext {
 const DEFAULT_OWNER_EMAIL = "faisulmujahith2005@gmail.com";
 
 const hasVercelFlagAuth = Boolean(
-  process.env.FLAGS?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim()
+  process.env.FLAGS?.trim() ||
+  process.env.VERCEL_OIDC_TOKEN?.trim() ||
+  process.env.VERCEL === "1" ||
+  process.env.VERCEL_ENV
 );
 
 /**

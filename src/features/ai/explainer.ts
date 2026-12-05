@@ -118,8 +118,7 @@ function defaultGatewayModelCall(params: {
     output: Output.object({ schema: schema as typeof GroundedExplanationSchema }),
   }).then((res) => ({
     object: res.output,
-    tokensUsed:
-      (res.usage?.inputTokens ?? 0) + (res.usage?.outputTokens ?? 0),
+    tokensUsed: (res.usage?.inputTokens ?? 0) + (res.usage?.outputTokens ?? 0),
   }));
 }
 
@@ -266,11 +265,11 @@ export function buildDeterministicExecutiveSummary(
     priorityRank: task.rank,
     action: `Resolve ${task.ruleId}: ${sanitizeUntrustedCrawledText(task.title, 180)} (${task.affectedCount} page(s)).`,
     ruleId: task.ruleId,
-    effort: (
-      task.effort === "quick" || task.effort === "moderate" || task.effort === "substantial"
-        ? task.effort
-        : "moderate"
-    ) as "quick" | "moderate" | "substantial",
+    effort: (task.effort === "quick" ||
+    task.effort === "moderate" ||
+    task.effort === "substantial"
+      ? task.effort
+      : "moderate") as "quick" | "moderate" | "substantial",
   }));
 
   return {
@@ -340,8 +339,7 @@ export async function generateGroundedFindingExplanation(params: {
   }
 
   const canCallModel =
-    usedToday < limit &&
-    (Boolean(params.generatorFn) || hasAiGatewayCredentials());
+    usedToday < limit && (Boolean(params.generatorFn) || hasAiGatewayCredentials());
 
   let chosenData: GroundedExplanationPayload | null = null;
   let usedModelId = "deterministic-fallback";
@@ -402,7 +400,7 @@ export async function generateGroundedFindingExplanation(params: {
 
   const costUsd =
     mode === "ai_gateway"
-      ? ((tokensUsed / 1000) * (AI_COST_PER_1K_TOKENS_USD[usedModelId] ?? 0.0005))
+      ? (tokensUsed / 1000) * (AI_COST_PER_1K_TOKENS_USD[usedModelId] ?? 0.0005)
       : 0;
 
   let savedId: string | null = null;
@@ -509,10 +507,7 @@ export async function generateGroundedFixDraft(params: {
   let tokensUsed = 0;
   let unavailableNotice: string | null = null;
 
-  if (
-    usedToday < limit &&
-    (Boolean(params.generatorFn) || hasAiGatewayCredentials())
-  ) {
+  if (usedToday < limit && (Boolean(params.generatorFn) || hasAiGatewayCredentials())) {
     const callModel = params.generatorFn ?? defaultGatewayModelCall;
     const prompt = [
       wrapUntrustedFindingPrompt(params.input),
@@ -661,10 +656,7 @@ export async function generateGroundedExecutiveSummary(params: {
   let tokensUsed = 0;
   let unavailableNotice: string | null = null;
 
-  if (
-    usedToday < limit &&
-    (Boolean(params.generatorFn) || hasAiGatewayCredentials())
-  ) {
+  if (usedToday < limit && (Boolean(params.generatorFn) || hasAiGatewayCredentials())) {
     const callModel = params.generatorFn ?? defaultGatewayModelCall;
     const prompt = [
       "Summarize this website audit cleanly into strengths, topRisks, suggestedOrderOfWork, and uncertainty.",

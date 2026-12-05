@@ -128,7 +128,9 @@ export function createSupabaseAiCacheStore(
         .eq("input_digest", inputDigest)
         .eq("status", "completed");
 
-      query = findingId ? query.eq("finding_id", findingId) : query.is("finding_id", null);
+      query = findingId
+        ? query.eq("finding_id", findingId)
+        : query.is("finding_id", null);
 
       const { data, error } = await query.maybeSingle();
       if (error || !data) return null;

@@ -415,6 +415,10 @@ export function PageDetailClient({
                     page.screenshot_path
                   )}`}
                   alt={`Rendered viewport screenshot for ${page.path}`}
+                  width={1280}
+                  height={720}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-auto block"
                 />
               </div>

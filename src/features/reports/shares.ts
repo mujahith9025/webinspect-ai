@@ -147,7 +147,9 @@ export async function resolveActiveShareByToken(params: {
   const tokenHash = hashShareToken(params.rawToken);
   const { data, error } = await params.admin
     .from("report_shares")
-    .select("id, audit_id, label, include_ai, expires_at, revoked_at, access_count, created_at")
+    .select(
+      "id, audit_id, label, include_ai, expires_at, revoked_at, access_count, created_at"
+    )
     .eq("token_hash", tokenHash)
     .maybeSingle();
 

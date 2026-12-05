@@ -212,9 +212,7 @@ test.describe("Phase 7 Grounded AI, PDF Reporting & Revocable Private Shares", (
       ).toBeVisible({ timeout: 10_000 });
 
       // Generate Fix Draft (alt_text) -> must show draft - review + GUESS NOTICE
-      await aiPanel
-        .getByLabel("Select fix draft type")
-        .selectOption("alt_text");
+      await aiPanel.getByLabel("Select fix draft type").selectOption("alt_text");
       await aiPanel.getByRole("button", { name: "Draft Fix" }).click();
       await expect(aiPanel).toContainText("draft - review");
       await expect(aiPanel).toContainText("GUESS NOTICE:");
@@ -263,7 +261,9 @@ test.describe("Phase 7 Grounded AI, PDF Reporting & Revocable Private Shares", (
         fullPage: false,
       });
 
-      const anonCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const anonCtx = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+      });
       const anonPage = await anonCtx.newPage();
       const res = await anonPage.goto(shareUrl!);
       expect(res?.headers()["x-robots-tag"]).toContain("noindex");
@@ -296,8 +296,7 @@ test.describe("Phase 7 Grounded AI, PDF Reporting & Revocable Private Shares", (
       // Revoke the share link as owner and verify anonymous URL stops working immediately
       const revokeResponse = page.waitForResponse(
         (r) =>
-          r.url().includes("/api/reports/share/") &&
-          r.request().method() === "DELETE"
+          r.url().includes("/api/reports/share/") && r.request().method() === "DELETE"
       );
       await page.getByRole("button", { name: "Revoke Link" }).first().click();
       const revokeRes = await revokeResponse;

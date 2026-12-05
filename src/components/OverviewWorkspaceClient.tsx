@@ -539,9 +539,9 @@ export function OverviewWorkspaceClient({
                 category={activeFinding.category}
                 isPersisted={Boolean(
                   audit &&
-                    !isSample &&
-                    activeFinding.id &&
-                    !activeFinding.id.startsWith("sample-")
+                  !isSample &&
+                  activeFinding.id &&
+                  !activeFinding.id.startsWith("sample-")
                 )}
               />
               <Link
@@ -589,9 +589,9 @@ export function OverviewWorkspaceClient({
               category={activeFinding.category}
               isPersisted={Boolean(
                 audit &&
-                  !isSample &&
-                  activeFinding.id &&
-                  !activeFinding.id.startsWith("sample-")
+                !isSample &&
+                activeFinding.id &&
+                !activeFinding.id.startsWith("sample-")
               )}
             />
           </div>

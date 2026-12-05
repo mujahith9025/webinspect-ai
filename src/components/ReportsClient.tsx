@@ -69,7 +69,10 @@ export function ReportsClient({
     return lines.join("\n");
   }, [isSample, run]);
 
-  const jsonPreview = useMemo(() => JSON.stringify(run, null, 2), [run]);
+  const jsonPreview = useMemo(
+    () => (activeTab === "json" ? JSON.stringify(run, null, 2) : ""),
+    [activeTab, run]
+  );
 
   async function copyContent(text: string, label: string) {
     try {
@@ -164,7 +167,9 @@ export function ReportsClient({
         </LedgerButton>
         <LedgerButton
           variant="secondary"
-          onClick={() => copyContent(jsonPreview, "JSON payload")}
+          onClick={() =>
+            copyContent(jsonPreview || JSON.stringify(run, null, 2), "JSON payload")
+          }
         >
           Copy JSON
         </LedgerButton>
@@ -391,8 +396,8 @@ export function ReportsClient({
                               <div className="space-y-0.5">
                                 <p className="font-medium">{s.label}</p>
                                 <p className="font-mono-ledger text-[11px] text-[var(--ink-muted)]">
-                                  Status: {s.status.toUpperCase()} · Views: {s.accessCount}{" "}
-                                  · Expires: {s.expiresAt.slice(0, 10)}
+                                  Status: {s.status.toUpperCase()} · Views:{" "}
+                                  {s.accessCount} · Expires: {s.expiresAt.slice(0, 10)}
                                 </p>
                               </div>
 

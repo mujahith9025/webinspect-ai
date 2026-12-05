@@ -126,6 +126,9 @@ export function EvidenceBlock({
             <img
               src={screenshotUrl}
               alt={`Captured page screenshot for ${ruleId ?? "finding"} at ${selector}`}
+              width={1280}
+              height={720}
+              decoding="async"
               className="block w-full h-auto"
             />
             {rectStyle && (

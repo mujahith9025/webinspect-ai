@@ -16,6 +16,20 @@ export const PROTECTED_API_PREFIXES = [
   "/api/audits/claim",
 ] as const;
 
+export const LEDGER_CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "script-src 'self' 'unsafe-inline' https://vercel.live",
+  "style-src 'self' 'unsafe-inline' https://vercel.live",
+  "img-src 'self' data: blob: https://*.supabase.co https://vercel.live https://vercel.com",
+  "font-src 'self' https://vercel.live https://assets.vercel.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ai-gateway.vercel.sh https://vercel.live wss://ws-us3.pusher.com",
+  "frame-src 'self' https://vercel.live",
+].join("; ");
+
 export function applyLedgerSecurityHeaders(
   response: NextResponse,
   requestId: string
@@ -28,6 +42,11 @@ export function applyLedgerSecurityHeaders(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()"
   );
+  response.headers.set(
+    "Strict-Transport-Security",
+    "max-age=63072000; includeSubDomains; preload"
+  );
+  response.headers.set("Content-Security-Policy", LEDGER_CONTENT_SECURITY_POLICY);
   return response;
 }
 

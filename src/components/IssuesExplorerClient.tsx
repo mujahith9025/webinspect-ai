@@ -298,7 +298,7 @@ export function IssuesExplorerClient({
     a.href = url;
     a.download = `webinspect-findings${auditId ? `-${auditId.slice(0, 8)}` : ""}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     setToast(`Exported ${filtered.length} finding(s) to CSV.`);
   }
 

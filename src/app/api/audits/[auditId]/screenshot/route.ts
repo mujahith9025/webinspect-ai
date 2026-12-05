@@ -79,6 +79,8 @@ export async function GET(
     status: 200,
     headers: {
       "Content-Type": "image/png",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'",
       "Cache-Control": "private, max-age=120",
     },
   });

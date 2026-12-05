@@ -15,9 +15,7 @@ export async function GET(request: NextRequest) {
   const hostHeader =
     request.headers.get("x-forwarded-host") || request.headers.get("host");
   const protoHeader =
-    request.headers.get("x-forwarded-proto") ||
-    origin.replace(/:.*$/, "") ||
-    "https";
+    request.headers.get("x-forwarded-proto") || origin.replace(/:.*$/, "") || "https";
   const requestOrigin = hostHeader ? `${protoHeader}://${hostHeader}` : origin;
   const baseOrigin = getCanonicalSiteUrl(requestOrigin);
 

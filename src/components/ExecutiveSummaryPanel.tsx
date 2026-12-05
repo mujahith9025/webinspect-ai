@@ -227,7 +227,9 @@ export function ExecutiveSummaryPanel({
         </div>
       )}
 
-      {error && <p className="font-mono-ledger text-xs text-[var(--signal)]">{error}</p>}
+      {error && (
+        <p className="font-mono-ledger text-xs text-[var(--signal)]">{error}</p>
+      )}
     </section>
   );
 }

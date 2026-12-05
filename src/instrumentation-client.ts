@@ -11,6 +11,7 @@ if (
     protect: [
       { path: "/api/audits/guest", method: "POST" },
       { path: "/api/ai/explain", method: "POST" },
+      { path: "/api/ai/ask", method: "POST" },
     ],
   });
 }

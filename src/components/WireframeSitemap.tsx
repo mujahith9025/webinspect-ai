@@ -125,8 +125,11 @@ const LazyWireframe3D = dynamic(
   }
 );
 
-function subscribeNoop() {
-  return () => {};
+function subscribeReducedMotion(onChange: () => void) {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
 }
 
 function getWebGlEligible(): boolean {
@@ -149,8 +152,13 @@ function getWebGlEligible(): boolean {
 }
 
 export function WireframeSitemap() {
-  const canRun3D = useSyncExternalStore(subscribeNoop, getWebGlEligible, () => false);
-  const [preferStatic, setPreferStatic] = useState(false);
+  const canRun3D = useSyncExternalStore(
+    subscribeReducedMotion,
+    getWebGlEligible,
+    () => false
+  );
+  // Keep initial / LCP paint strictly WebGL-free; user opts into 3D wireframe on demand.
+  const [preferStatic, setPreferStatic] = useState(true);
   const [unfolded, setUnfolded] = useState(true);
 
   const render3D = canRun3D && !preferStatic;

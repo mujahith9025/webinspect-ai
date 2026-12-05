@@ -22,6 +22,7 @@ import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quot
 import { authorizeFindingAccess } from "@/features/workspace/finding-auth";
 import { hydrateWorkspaceFromAudit } from "@/features/workspace/loader";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
+import { verifyRouteBotProtection } from "@/lib/security/abuse-guard";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const ExplainRequestSchema = z.discriminatedUnion("mode", [
@@ -50,6 +51,19 @@ function emitAiMetric(name: string, value: number, tags: Record<string, string>)
 
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
+  const botCheck = await verifyRouteBotProtection();
+  if (!botCheck.allowed) {
+    return NextResponse.json(
+      {
+        error: "BOT_DETECTED",
+        happened:
+          botCheck.reason ?? "Automated request rejected on AI explanation endpoint.",
+        nextAction: "Trigger explanations from the interactive workspace UI.",
+      },
+      { status: 403 }
+    );
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = ExplainRequestSchema.safeParse(body);
 
@@ -57,7 +71,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: "INVALID_AI_REQUEST",
-        happened: "Specify a valid mode (finding, fix_draft, executive_summary) and target ID.",
+        happened:
+          "Specify a valid mode (finding, fix_draft, executive_summary) and target ID.",
         nextAction: "Check the selected finding or audit and try again.",
       },
       { status: 400 }
@@ -116,7 +131,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: "SAVE_FAILED",
-        happened: "Database credentials are unavailable for generating executive summary.",
+        happened:
+          "Database credentials are unavailable for generating executive summary.",
         nextAction: "Verify Supabase configuration and retry.",
       },
       { status: 503 }

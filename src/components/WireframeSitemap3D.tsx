@@ -36,6 +36,7 @@ export function WireframeSitemapCanvas({ unfolded }: { unfolded: boolean }) {
 
     const inkMat = new THREE.LineBasicMaterial({ color: inkHex });
     const signalMat = new THREE.LineBasicMaterial({ color: signalHex });
+    const disposableGeometries: THREE.BufferGeometry[] = [];
 
     const group = new THREE.Group();
     scene.add(group);
@@ -49,6 +50,7 @@ export function WireframeSitemapCanvas({ unfolded }: { unfolded: boolean }) {
       const box = new THREE.BoxGeometry(w, h, d);
       const edges = new THREE.EdgesGeometry(box);
       box.dispose();
+      disposableGeometries.push(edges);
       return new THREE.LineSegments(edges, mat);
     }
 
@@ -85,6 +87,7 @@ export function WireframeSitemapCanvas({ unfolded }: { unfolded: boolean }) {
           unfolded ? spec.z : 0
         ),
       ]);
+      disposableGeometries.push(lineGeom);
       group.add(new THREE.Line(lineGeom, spec.critical ? signalMat : inkMat));
       return node;
     });
@@ -104,6 +107,7 @@ export function WireframeSitemapCanvas({ unfolded }: { unfolded: boolean }) {
           ),
           new THREE.Vector3(spec.x, spec.y + 0.09, spec.z),
         ]);
+        disposableGeometries.push(lineGeom);
         group.add(new THREE.Line(lineGeom, spec.critical ? signalMat : inkMat));
       });
     }
@@ -125,25 +129,17 @@ export function WireframeSitemapCanvas({ unfolded }: { unfolded: boolean }) {
       attributeFilter: ["data-theme"],
     });
 
-    let rafId = 0;
-    let frame = 0;
-    const maxFrames = 36;
-
-    function renderFrame() {
-      frame += 1;
-      group.rotation.y = unfolded ? 0.18 : 0.04;
-      group.rotation.x = 0.08;
-      renderer.render(scene, camera);
-      if (frame < maxFrames) {
-        rafId = window.requestAnimationFrame(renderFrame);
-      }
-    }
-    renderFrame();
+    group.rotation.y = unfolded ? 0.18 : 0.04;
+    group.rotation.x = 0.08;
+    renderer.render(scene, camera);
 
     return () => {
       themeObserver.disconnect();
-      window.cancelAnimationFrame(rafId);
+      for (const geom of disposableGeometries) {
+        geom.dispose();
+      }
       renderer.dispose();
+      renderer.forceContextLoss();
       inkMat.dispose();
       signalMat.dispose();
       if (renderer.domElement.parentNode === host) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useCallback, useEffect, useRef } from "react";
 import type { CrawledPageSummary, PageCrawlStatus } from "@/types/inspection";
 
 interface PageFieldProps {
@@ -79,11 +79,19 @@ export function PageField({
 }: PageFieldProps) {
   const visiblePages = pages.slice(0, 500);
   const interactive = Boolean(onSelectPath);
+  const selectedRef = useRef(selectedPath);
 
-  function handleSelect(path: string) {
-    if (!onSelectPath) return;
-    onSelectPath(selectedPath === path ? null : path);
-  }
+  useEffect(() => {
+    selectedRef.current = selectedPath;
+  }, [selectedPath]);
+
+  const handleSelect = useCallback(
+    (path: string) => {
+      if (!onSelectPath) return;
+      onSelectPath(selectedRef.current === path ? null : path);
+    },
+    [onSelectPath]
+  );
 
   return (
     <section aria-labelledby="page-field-heading" className="border-t pt-6">

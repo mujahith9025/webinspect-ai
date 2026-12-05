@@ -135,7 +135,10 @@ export async function GET(
 
   let filenameHost = "site";
   try {
-    filenameHost = new URL(auth.audit.target_url).hostname.replace(/[^a-zA-Z0-9.-]/g, "-");
+    filenameHost = new URL(auth.audit.target_url).hostname.replace(
+      /[^a-zA-Z0-9.-]/g,
+      "-"
+    );
   } catch {
     // fallback
   }

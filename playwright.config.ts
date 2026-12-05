@@ -20,6 +20,20 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "firefox",
+      testMatch: /phase8-crossbrowser-a11y-perf\.spec\.ts/,
+      use: { ...devices["Desktop Firefox"] },
+    },
+    ...(process.env.CI || process.env.PLAYWRIGHT_WEBKIT === "1"
+      ? [
+          {
+            name: "webkit",
+            testMatch: /phase8-crossbrowser-a11y-perf\.spec\.ts/,
+            use: { ...devices["Desktop Safari"] },
+          },
+        ]
+      : []),
   ],
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined

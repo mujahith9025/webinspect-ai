@@ -224,8 +224,7 @@ describe("Phase 7 PDF Report (page-by-page) & Private Revocable Shares", () => {
                 eqValue = val;
                 return {
                   async maybeSingle() {
-                    const hit =
-                      storedRows.find((r) => r[eqField!] === eqValue) ?? null;
+                    const hit = storedRows.find((r) => r[eqField!] === eqValue) ?? null;
                     return { data: hit, error: null };
                   },
                 };

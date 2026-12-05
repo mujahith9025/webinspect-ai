@@ -12,8 +12,10 @@ import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quot
 import { LEDGER_ERRORS } from "@/lib/microcopy";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
+export const maxDuration = 60;
+
 const StepInputSchema = z.object({
-  batchSize: z.number().int().min(1).max(10).optional(),
+  batchSize: z.number().int().min(1).max(5).optional(),
 });
 
 export async function POST(

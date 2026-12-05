@@ -44,8 +44,9 @@ export function AiMarginExplanation({
   isPersisted: boolean;
 }) {
   const [loadingExplain, setLoadingExplain] = useState(false);
-  const [explainResult, setExplainResult] =
-    useState<ApiExplainResponse<GroundedExplanationPayload>["result"] | null>(null);
+  const [explainResult, setExplainResult] = useState<
+    ApiExplainResponse<GroundedExplanationPayload>["result"] | null
+  >(null);
   const [explainError, setExplainError] = useState<string | null>(null);
 
   const [draftKind, setDraftKind] = useState<FixDraftKind>(() => {
@@ -54,8 +55,9 @@ export function AiMarginExplanation({
     return "title";
   });
   const [loadingDraft, setLoadingDraft] = useState(false);
-  const [draftResult, setDraftResult] =
-    useState<ApiExplainResponse<GroundedFixDraftPayload>["result"] | null>(null);
+  const [draftResult, setDraftResult] = useState<
+    ApiExplainResponse<GroundedFixDraftPayload>["result"] | null
+  >(null);
   const [draftError, setDraftError] = useState<string | null>(null);
 
   const [feedbackState, setFeedbackState] = useState<boolean | null>(null);
@@ -215,7 +217,8 @@ export function AiMarginExplanation({
               {explainResult.data.codeExample && (
                 <div className="space-y-1.5">
                   <p className="font-mono-ledger text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-                    CODE EXAMPLE ({explainResult.data.codeExample.language.toUpperCase()})
+                    CODE EXAMPLE (
+                    {explainResult.data.codeExample.language.toUpperCase()})
                   </p>
                   <pre className="border bg-[var(--paper)] p-2 font-mono-ledger text-[11px] overflow-x-auto whitespace-pre-wrap">
                     {`Before:\n${explainResult.data.codeExample.before}\n\nAfter:\n${explainResult.data.codeExample.after}`}
@@ -281,7 +284,9 @@ export function AiMarginExplanation({
           )}
 
           {explainError && (
-            <p className="font-mono-ledger text-xs text-[var(--signal)]">{explainError}</p>
+            <p className="font-mono-ledger text-xs text-[var(--signal)]">
+              {explainError}
+            </p>
           )}
 
           {/* Review-Required Fix Drafts */}
@@ -336,8 +341,8 @@ export function AiMarginExplanation({
                 {draftResult.data.kind === "alt_text" &&
                   !draftResult.data.imageInspectedDirectly && (
                     <p className="border border-[var(--amber)] bg-[var(--paper-elevated)] px-2 py-1 font-mono-ledger text-[10px] text-[var(--ink)]">
-                      GUESS NOTICE: Image pixels were not visually inspected; draft relies
-                      strictly on filename and selector context.
+                      GUESS NOTICE: Image pixels were not visually inspected; draft
+                      relies strictly on filename and selector context.
                     </p>
                   )}
 
@@ -351,7 +356,9 @@ export function AiMarginExplanation({
             )}
 
             {draftError && (
-              <p className="font-mono-ledger text-xs text-[var(--signal)]">{draftError}</p>
+              <p className="font-mono-ledger text-xs text-[var(--signal)]">
+                {draftError}
+              </p>
             )}
           </div>
         </>

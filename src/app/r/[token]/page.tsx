@@ -74,11 +74,7 @@ function RevokedOrExpiredNotice({
   );
 }
 
-async function SharedReportContent({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
+async function SharedReportContent({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const admin = createSupabaseAdminClient();
   if (!admin) {
@@ -146,8 +142,9 @@ async function SharedReportContent({
                 {workspace.runSummary.targetUrl}
               </h1>
               <p className="text-xs font-mono-ledger text-[var(--ink-muted)]">
-                Scoring: {audit.scoring_version} · Lighthouse: {audit.lighthouse_version} ·
-                Crawled {audit.pages_crawled}/{audit.max_pages} pages
+                Scoring: {audit.scoring_version} · Lighthouse:{" "}
+                {audit.lighthouse_version} · Crawled {audit.pages_crawled}/
+                {audit.max_pages} pages
               </p>
             </div>
             <div className="md:col-span-4 border bg-[var(--paper)] p-4">
@@ -177,7 +174,10 @@ async function SharedReportContent({
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {workspace.runSummary.categories.map((cat) => (
-              <div key={cat.category} className="border bg-[var(--paper)] p-4 space-y-2">
+              <div
+                key={cat.category}
+                className="border bg-[var(--paper)] p-4 space-y-2"
+              >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-medium">{cat.label}</span>
                   <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">
@@ -185,7 +185,9 @@ async function SharedReportContent({
                   </span>
                 </div>
                 {cat.status === "measured" ? (
-                  <p className="ledger-numeral text-2xl font-semibold">{cat.score}/100</p>
+                  <p className="ledger-numeral text-2xl font-semibold">
+                    {cat.score}/100
+                  </p>
                 ) : (
                   <NotMeasuredBadge />
                 )}
@@ -207,7 +209,10 @@ async function SharedReportContent({
               {openFindings.slice(0, 60).map((f) => {
                 const meta = getRuleMeta(f.ruleId);
                 return (
-                  <article key={f.id ?? `${f.ruleId}-${f.pageUrl}`} className="p-4 space-y-2">
+                  <article
+                    key={f.id ?? `${f.ruleId}-${f.pageUrl}`}
+                    className="p-4 space-y-2"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <SeverityMark severity={f.severity} />

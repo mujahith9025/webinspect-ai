@@ -17,7 +17,12 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 const CreateShareSchema = z.object({
   auditId: z.string().uuid(),
   label: z.string().trim().min(1).max(110).optional(),
-  expiresInHours: z.number().int().min(1).max(24 * 90).optional(),
+  expiresInHours: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 90)
+    .optional(),
   includeAi: z.boolean().optional(),
 });
 
@@ -86,7 +91,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: "INVALID_SHARE_REQUEST",
-        happened: "Provide a valid auditId, expiration hours (1-2160), and optional label.",
+        happened:
+          "Provide a valid auditId, expiration hours (1-2160), and optional label.",
         nextAction: "Review share link settings and retry.",
       },
       { status: 400 }

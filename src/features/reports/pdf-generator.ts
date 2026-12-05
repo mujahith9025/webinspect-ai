@@ -43,18 +43,20 @@ const SEVERITY_WEIGHT: Record<string, number> = {
  */
 export function sanitizePdfText(raw: string | null | undefined): string {
   if (!raw) return "";
-  return raw
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/[\u2013\u2014]/g, "-")
-    .replace(/\u2192/g, "->")
-    .replace(/\u2022/g, "*")
-    .replace(/\u00B7/g, ".")
-    .replace(/\r?\n+/g, " ")
-    .replace(/\s+/g, " ")
-    // Replace remaining characters outside printable ASCII + Latin-1 WinAnsi subset
-    .replace(/[^\u0020-\u007E\u00A0-\u00FF]/g, "?")
-    .trim();
+  return (
+    raw
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/\u2192/g, "->")
+      .replace(/\u2022/g, "*")
+      .replace(/\u00B7/g, ".")
+      .replace(/\r?\n+/g, " ")
+      .replace(/\s+/g, " ")
+      // Replace remaining characters outside printable ASCII + Latin-1 WinAnsi subset
+      .replace(/[^\u0020-\u007E\u00A0-\u00FF]/g, "?")
+      .trim()
+  );
 }
 
 function wrapLines(
@@ -352,7 +354,9 @@ export async function generateInspectionPdfBytes(
   });
 
   const scoreStr =
-    runSummary.overallScore !== null ? `${runSummary.overallScore} / 100` : "UNMEASURED";
+    runSummary.overallScore !== null
+      ? `${runSummary.overallScore} / 100`
+      : "UNMEASURED";
   cur.page.drawText("OVERALL SITE CORE SCORE", {
     x: MARGIN_X + 14,
     y: cur.y - 20,
@@ -648,14 +652,11 @@ export async function generateInspectionPdfBytes(
     rankedFixFirst.slice(0, 15).forEach((item, idx) => {
       const meta = getRuleMeta(item.ruleId);
       cur.ensureSpace(44, "FIX FIRST");
-      cur.drawParagraph(
-        `#${idx + 1} [${item.ruleId}] ${meta?.title ?? item.ruleId}`,
-        {
-          font: fontBold,
-          size: 10,
-          sectionBanner: "FIX FIRST",
-        }
-      );
+      cur.drawParagraph(`#${idx + 1} [${item.ruleId}] ${meta?.title ?? item.ruleId}`, {
+        font: fontBold,
+        size: 10,
+        sectionBanner: "FIX FIRST",
+      });
       cur.drawParagraph(
         `Severity: ${item.severity.toUpperCase()} | Effort: ${item.effort} | Affected pages: ${item.pages.size} | Category: ${item.category}`,
         {

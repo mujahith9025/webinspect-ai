@@ -182,17 +182,14 @@ export function verifyQuotedEvidenceExists(
   }
 
   // Allow normalized tag/keyword overlap when LLM slightly formats punctuation
-  const words = fragNorm
-    .split(/[^a-z0-9_.-]+/)
-    .filter((w) => w.length >= 4);
+  const words = fragNorm.split(/[^a-z0-9_.-]+/).filter((w) => w.length >= 4);
   if (words.length === 0) return false;
   const matched = words.filter((w) => haystack.includes(w));
   return matched.length >= Math.ceil(words.length * 0.6);
 }
 
 export type GuardrailValidationResult<T> =
-  | { ok: true; value: T; escapedSummaryHtml: string }
-  | { ok: false; reasons: string[] };
+  { ok: true; value: T; escapedSummaryHtml: string } | { ok: false; reasons: string[] };
 
 export function validateGroundedExplanation(
   rawCandidate: unknown,
@@ -212,14 +209,11 @@ export function validateGroundedExplanation(
   const reasons: string[] = [];
 
   // 1. Reject any prompt-injection / XSS echoes across prose fields
-  for (const field of [
-    data.summary,
-    data.impact,
-    data.uncertainty,
-    ...data.steps,
-  ]) {
+  for (const field of [data.summary, data.impact, data.uncertainty, ...data.steps]) {
     if (containsUnsafeMarkupOrInjection(field, false)) {
-      reasons.push("Detected unsafe markup or prompt-injection payload in explanation prose.");
+      reasons.push(
+        "Detected unsafe markup or prompt-injection payload in explanation prose."
+      );
       break;
     }
   }
@@ -275,7 +269,9 @@ export function validateGroundedFixDraft(
   const data = parsed.data;
   const reasons: string[] = [];
 
-  if (containsUnsafeMarkupOrInjection(data.proposedValue, data.kind === "structured_data")) {
+  if (
+    containsUnsafeMarkupOrInjection(data.proposedValue, data.kind === "structured_data")
+  ) {
     reasons.push("Detected unsafe script or injection content inside draft proposal.");
   }
 
@@ -295,10 +291,14 @@ export function validateGroundedFixDraft(
 
   for (const ref of data.evidenceReferences) {
     if (ref.ruleId.toUpperCase() !== input.ruleId.toUpperCase()) {
-      reasons.push(`Draft reference ruleId '${ref.ruleId}' does not match '${input.ruleId}'.`);
+      reasons.push(
+        `Draft reference ruleId '${ref.ruleId}' does not match '${input.ruleId}'.`
+      );
     }
     if (!verifyQuotedEvidenceExists(ref.quotedFragment, input)) {
-      reasons.push(`Draft evidence fragment '${ref.quotedFragment}' not found in stored finding.`);
+      reasons.push(
+        `Draft evidence fragment '${ref.quotedFragment}' not found in stored finding.`
+      );
     }
   }
 

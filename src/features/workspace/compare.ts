@@ -306,8 +306,11 @@ export function compareTwoAudits(params: {
  * Neutralizes spreadsheet CSV formula injection (CWE-1236) and properly quotes fields.
  */
 export function safeCsvEscape(value: string | number | null | undefined): string {
-  const raw = value === null || value === undefined ? "" : String(value);
-  const formulaSafe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const raw = (value === null || value === undefined ? "" : String(value)).replace(
+    /\u0000/g,
+    ""
+  );
+  const formulaSafe = /^\s*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return `"${formulaSafe.replace(/"/g, '""')}"`;
 }
 

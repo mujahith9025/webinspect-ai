@@ -19,6 +19,12 @@ import {
 import { normalizeProjectOrigin } from "@/features/projects/schemas";
 import { getGuestTokenSecret } from "@/lib/env";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
+import {
+  checkAndRecordIpRateLimit,
+  extractClientIp,
+  hashClientIp,
+  verifyRouteBotProtection,
+} from "@/lib/security/abuse-guard";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const GuestAuditInputSchema = z.object({
@@ -73,6 +79,20 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const botCheck = await verifyRouteBotProtection();
+  if (!botCheck.allowed) {
+    return NextResponse.json(
+      {
+        error: "BOT_DETECTED",
+        happened:
+          botCheck.reason ?? "Automated request rejected on guest audit intake.",
+        nextAction:
+          "Run inspection interactively in a standard browser session or sign in.",
+      },
+      { status: 403 }
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -135,6 +155,23 @@ export async function POST(request: NextRequest) {
         nextAction: "Open /projects to add the site and inspect runs.",
       },
       { status: 400 }
+    );
+  }
+
+  const ipHash = hashClientIp(extractClientIp(request), secret);
+  const ipRate = await checkAndRecordIpRateLimit({
+    admin,
+    ipHash,
+    eventType: "guest_audit_started",
+  });
+  if (!ipRate.allowed) {
+    return NextResponse.json(
+      {
+        error: "IP_RATE_LIMITED",
+        happened: `Hourly guest intake cap (${ipRate.limit} runs/hour per address) reached.`,
+        nextAction: "Wait before launching another guest run or sign in on /sign-in.",
+      },
+      { status: 429 }
     );
   }
 
@@ -222,6 +259,7 @@ export async function POST(request: NextRequest) {
     guest_token_hash: tokenHash,
     event_type: "guest_audit_started",
     audit_id: auditRow.id,
+    ip_hash: ipHash,
     metadata: {
       maxPages: GUEST_PAGE_LIMIT,
       targetUrl: normalized.origin,

@@ -12,7 +12,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { RULE_REGISTRY } from "@/analyzers/registry";
+import { RULE_SEARCH_INDEX } from "@/analyzers/rule-search-index";
 
 export type WorkspaceViewMode = "simple" | "developer";
 
@@ -279,7 +279,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       },
     ];
 
-    const rules: CommandItem[] = RULE_REGISTRY.map((r) => ({
+    const rules: CommandItem[] = RULE_SEARCH_INDEX.map((r) => ({
       id: `rule-${r.ruleId}`,
       group: "Rule",
       title: `${r.ruleId} — ${r.title}`,
@@ -288,7 +288,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }));
 
     return [...sheets, ...actions, ...rules];
-  }, [router, toggleViewMode, viewMode]);
+  }, [router, setCommandOpen, toggleViewMode, viewMode]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

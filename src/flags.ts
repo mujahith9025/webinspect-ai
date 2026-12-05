@@ -1,0 +1,54 @@
+import { vercelAdapter } from "@flags-sdk/vercel";
+import { flag } from "flags/next";
+
+export const SCHEDULED_AUDITS_FLAG_KEY = "scheduled-audits-enabled" as const;
+
+const hasVercelFlagAuth = Boolean(
+  process.env.FLAGS?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim()
+);
+
+/**
+ * Master kill switch for Phase 10 Scheduled Audits, Alert Rules,
+ * Weekly Digests, and Outbound Channel Deliveries.
+ */
+export const scheduledAuditsEnabledFlag = flag<boolean>({
+  key: SCHEDULED_AUDITS_FLAG_KEY,
+  description:
+    "Controls Phase 10 scheduled audits, alert evaluation, weekly digests, and notification deliveries.",
+  defaultValue: true,
+  options: [
+    { label: "Enabled", value: true },
+    { label: "Disabled", value: false },
+  ],
+  ...(hasVercelFlagAuth
+    ? { adapter: vercelAdapter<boolean, Record<string, never>>() }
+    : {
+        decide() {
+          const override = process.env.SCHEDULED_AUDITS_ENABLED?.trim().toLowerCase();
+          if (override === "false" || override === "0") {
+            return false;
+          }
+          return true;
+        },
+      }),
+});
+
+/**
+ * Safe evaluator usable across App Router pages, API routes, background queue workers,
+ * and Vitest unit suites. Always checks the explicit runtime kill switch env override first.
+ */
+export async function isScheduledAuditsEnabled(): Promise<boolean> {
+  const envOverride = process.env.SCHEDULED_AUDITS_ENABLED?.trim().toLowerCase();
+  if (envOverride === "false" || envOverride === "0") {
+    return false;
+  }
+  if (envOverride === "true" || envOverride === "1") {
+    return true;
+  }
+
+  try {
+    return Boolean(await scheduledAuditsEnabledFlag());
+  } catch {
+    return true;
+  }
+}

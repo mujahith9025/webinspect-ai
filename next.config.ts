@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
+  serverExternalPackages: [
+    "discord.js",
+    "@discordjs/ws",
+    "@chat-adapter/discord",
+    "@chat-adapter/slack",
+  ],
   images: {
     formats: ["image/avif", "image/webp"],
   },

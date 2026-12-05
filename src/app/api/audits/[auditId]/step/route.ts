@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { evaluateAndPersistAuditAlerts } from "@/features/alerts/evaluator";
 import { getAuthenticatedUser } from "@/features/auth/session";
 import {
   authorizeAuditAccess,
@@ -9,6 +10,8 @@ import {
 } from "@/features/crawler/jobs";
 import { runCrawlStep } from "@/features/crawler/runner";
 import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quota";
+import { dispatchAlertEventNotifications } from "@/features/notifications/deliver";
+import { recordScheduleExecutionOutcome } from "@/features/schedules/dispatcher";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
 import {
   emitProductionMetric,
@@ -135,6 +138,41 @@ export async function POST(
         pagesCrawled: result.pagesCrawled,
       }
     );
+
+    // Phase 10: record scheduled run outcome and evaluate alert rules cleanly
+    try {
+      const { data: metaAudit } = await admin
+        .from("audits")
+        .select("user_id, schedule_id, schedule_slot_key, blocked_reason, error_code")
+        .eq("id", auditId)
+        .maybeSingle();
+
+      if (metaAudit?.schedule_id) {
+        await recordScheduleExecutionOutcome({
+          admin,
+          scheduleId: metaAudit.schedule_id,
+          auditId,
+          slotKey: metaAudit.schedule_slot_key ?? null,
+          succeeded: result.status === "done" || result.status === "partial",
+          failureReason: metaAudit.blocked_reason ?? metaAudit.error_code ?? null,
+        });
+      }
+
+      if (metaAudit?.user_id) {
+        const alertOutcome = await evaluateAndPersistAuditAlerts({
+          admin,
+          auditId,
+        });
+        if (alertOutcome.insertedAlertIds.length > 0) {
+          await dispatchAlertEventNotifications({
+            admin,
+            alertEventIds: alertOutcome.insertedAlertIds,
+          });
+        }
+      }
+    } catch {
+      // Non-fatal post-audit alerting hook
+    }
   }
 
   return NextResponse.json(result);

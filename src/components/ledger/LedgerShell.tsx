@@ -23,6 +23,7 @@ const INDEX_SECTIONS = [
   { code: "12", href: "/alerts", label: "Alerts" },
   { code: "13", href: "/design", label: "Design" },
   { code: "14", href: "/sign-in", label: "Sign in" },
+  { code: "15", href: "/structure", label: "Site Map" },
 ] as const;
 
 export function LedgerShell({

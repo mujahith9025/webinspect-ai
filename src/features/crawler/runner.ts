@@ -849,12 +849,14 @@ export async function runCrawlStep(
           robots.sitemaps.length > 0
             ? robots.sitemaps
             : [`${checkpoint.origin}/sitemap.xml`],
+        sitemapUrls: discoveredSitemaps,
       };
 
       const updatedAudit = await store.updateAudit(auditId, {
         status: "crawling",
         started_at: audit.started_at ?? nowIso,
         pages_discovered: checkpoint.totalDiscovered,
+        sitemap_urls: discoveredSitemaps,
         progress: 5,
       });
       if (updatedAudit) audit = updatedAudit;
@@ -1193,6 +1195,9 @@ export async function runCrawlStep(
         page: extracted,
         rawHtml,
         renderedMetrics,
+        inSitemap:
+          nextEntry.source === "sitemap" ||
+          Boolean(checkpoint.sitemapUrls?.includes(nextEntry.canonicalUrl)),
       });
       if (renderedMetrics?.screenshotPngBase64 && store.uploadScreenshot) {
         await store.uploadScreenshot({

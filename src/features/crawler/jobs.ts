@@ -95,6 +95,7 @@ export interface AuditRecord {
   pages_discovered: number;
   pages_crawled: number;
   pages_blocked: number;
+  sitemap_urls?: string[];
   overall_score: number | null;
   scoring_breakdown?: ScoringBreakdownLedger | null;
   site_blocker_reason?: string | null;
@@ -143,6 +144,7 @@ export interface PersistedPageRow {
   byte_size: number | null;
   error_reason: string | null;
   screenshot_path: string | null;
+  in_sitemap?: boolean;
   raw_html?: string | null;
   rendered_metrics?: RenderedPageTelemetry | null;
   measured_at: string | null;
@@ -289,6 +291,7 @@ export interface UpsertPageInput {
   rawHtml?: string | null;
   renderedMetrics?: RenderedPageTelemetry | null;
   screenshotPath?: string | null;
+  inSitemap?: boolean;
 }
 
 export interface UpsertFailedPageInput {
@@ -860,6 +863,7 @@ export function createSupabaseAuditStore(
         rawHtml,
         renderedMetrics,
         screenshotPath,
+        inSitemap,
       } = input;
       const status = crawlStatus ?? mapExtractedPageToCrawlStatus(page);
       const nowIso = new Date().toISOString();
@@ -903,6 +907,7 @@ export function createSupabaseAuditStore(
         viewport: page.viewport,
         byte_size: page.byteSize,
         error_reason: errorReason ?? null,
+        in_sitemap: Boolean(inSitemap),
         raw_html: boundedHtml,
         measured_at: nowIso,
       };

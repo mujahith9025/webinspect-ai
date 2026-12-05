@@ -174,6 +174,7 @@ export interface FrontierCheckpoint {
   robotsBlocked: string[];
   skippedCounts: Record<CanonicalRejectionReason, number>;
   sitemapsProcessed: string[];
+  sitemapUrls?: string[];
   totalDiscovered: number;
 }
 

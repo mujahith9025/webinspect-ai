@@ -242,7 +242,8 @@ test.describe("Phase 11 GitHub Issues Work Order, Margin Badges, Webhook Sync & 
         page.locator("table span", { hasText: "awaiting verification" }).first()
       ).toBeVisible();
 
-      // Open Work Order Drawer on SEO-001 (right margin "GitHub Issue →")
+      // Select SEO-001 row explicitly then open Work Order Drawer (right margin "GitHub Issue →")
+      await page.locator("tbody tr", { hasText: "SEO-001" }).first().click();
       await page.getByRole("button", { name: "GitHub Issue →" }).click();
       await expect(
         page.getByRole("dialog", { name: "GitHub Issue Work Order Drawer" })

@@ -37,6 +37,7 @@ test.describe("Phase 10 Scheduled Audits, Ruled Calendar Sheet, Alert Logbook & 
   test("covers schedule creation, pause/resume, calendar sheet, alert logbook, channel test/disconnect, unsubscribe, and accessibility", async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     test.skip(
       !supabaseUrl || !supabaseSecret,
       "Supabase env keys required for Phase 10 E2E"

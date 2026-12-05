@@ -293,6 +293,12 @@ export function OverviewWorkspaceClient({
             Open Issue Explorer ({openCount})
           </Link>
           <Link
+            href={`/structure${auditQuery}`}
+            className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+          >
+            Site Structure Map
+          </Link>
+          <Link
             href="/history"
             className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
           >

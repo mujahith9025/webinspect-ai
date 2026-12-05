@@ -16,7 +16,9 @@ import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quot
 import {
   SAMPLE_FINDINGS,
   SAMPLE_INSPECTION_RUN,
+  SAMPLE_LINKS,
   SAMPLE_PAGES,
+  SAMPLE_SITEMAP_URLS,
 } from "@/lib/sample-report";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
@@ -180,8 +182,22 @@ function buildSampleWorkspaceContext(params: {
     categoryDeltas: {},
     historyAudits: [],
     availableAudits: [],
-    pages: samplePages,
-    links: [],
+    pages: samplePages.map((p, i) => ({
+      ...p,
+      depth:
+        p.path === "/"
+          ? 0
+          : p.path.startsWith("/docs/") && p.path !== "/docs/print-spec"
+            ? p.path === "/docs/glossary"
+              ? 4
+              : p.path === "/docs/typography"
+                ? 3
+                : 2
+            : 1,
+      in_sitemap: SAMPLE_SITEMAP_URLS.includes(`${p.url}`),
+      word_count: p.path === "/press" ? 65 : 420 + i * 35,
+    })),
+    links: SAMPLE_LINKS,
     images: [],
     rawFindings,
     findings: SAMPLE_FINDINGS.map((f, idx) => ({

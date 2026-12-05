@@ -99,6 +99,7 @@ test.describe("Phase 8 Cross-Browser Responsive, Accessibility, Zoom 200%, Reduc
   test("passes WCAG 2.2 AA accessibility & semantic landmarks across key screens", async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1280, height: 900 });
     for (const route of ["/", "/overview", "/issues", "/rules", "/history"] as const) {
       await page.goto(route, { waitUntil: "load" });

@@ -3,6 +3,7 @@ import { flag } from "flags/next";
 
 export const SCHEDULED_AUDITS_FLAG_KEY = "scheduled-audits-enabled" as const;
 export const GITHUB_ISSUES_FLAG_KEY = "github-issues-enabled" as const;
+export const SITE_STRUCTURE_MAP_FLAG_KEY = "site-structure-map-enabled" as const;
 
 const hasVercelFlagAuth = Boolean(
   process.env.FLAGS?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim()
@@ -95,6 +96,50 @@ export async function isGitHubIssuesEnabled(): Promise<boolean> {
 
   try {
     return Boolean(await githubIssuesEnabledFlag());
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Master kill switch for Phase 12 Site Structure Map & Link Graph.
+ */
+export const siteStructureMapEnabledFlag = flag<boolean>({
+  key: SITE_STRUCTURE_MAP_FLAG_KEY,
+  description:
+    "Controls Phase 12 Site Structure Map architectural blueprint, orphan analysis, comparison, and internal link suggestions.",
+  defaultValue: true,
+  options: [
+    { label: "Enabled", value: true },
+    { label: "Disabled", value: false },
+  ],
+  ...(hasVercelFlagAuth
+    ? { adapter: vercelAdapter<boolean, Record<string, never>>() }
+    : {
+        decide() {
+          const override = process.env.SITE_STRUCTURE_MAP_ENABLED?.trim().toLowerCase();
+          if (override === "false" || override === "0") {
+            return false;
+          }
+          return true;
+        },
+      }),
+});
+
+/**
+ * Safe evaluator usable across App Router pages, API routes, and Vitest suites.
+ */
+export async function isSiteStructureMapEnabled(): Promise<boolean> {
+  const envOverride = process.env.SITE_STRUCTURE_MAP_ENABLED?.trim().toLowerCase();
+  if (envOverride === "false" || envOverride === "0") {
+    return false;
+  }
+  if (envOverride === "true" || envOverride === "1") {
+    return true;
+  }
+
+  try {
+    return Boolean(await siteStructureMapEnabledFlag());
   } catch {
     return true;
   }

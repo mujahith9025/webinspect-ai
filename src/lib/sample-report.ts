@@ -1,3 +1,4 @@
+import type { PersistedLinkRow } from "@/features/crawler/jobs";
 import type {
   CrawledPageSummary,
   Finding,
@@ -186,6 +187,57 @@ const SAMPLE_PATHS: readonly {
   { path: "/faq", status: "passed", http: 200 },
   { path: "/search", status: "queued", http: null },
 ];
+
+export const SAMPLE_SITEMAP_URLS: string[] = [
+  `${SAMPLE_ORIGIN}/`,
+  `${SAMPLE_ORIGIN}/catalog`,
+  `${SAMPLE_ORIGIN}/catalog/field-manuals`,
+  `${SAMPLE_ORIGIN}/pricing`,
+  `${SAMPLE_ORIGIN}/about`,
+  `${SAMPLE_ORIGIN}/docs/print-spec`,
+  `${SAMPLE_ORIGIN}/editions/spring`,
+  `${SAMPLE_ORIGIN}/press`,
+  `${SAMPLE_ORIGIN}/rss.xml`,
+];
+
+export const SAMPLE_LINKS: PersistedLinkRow[] = [
+  ["/", "/catalog", "Browse Catalog", "ok", 200],
+  ["/", "/pricing", "Pricing", "ok", 200],
+  ["/", "/about", "About Northwind", "ok", 200],
+  ["/", "/docs/print-spec", "Print Specifications", "ok", 200],
+  ["/", "/editions/spring", "Spring Edition", "ok", 200],
+  ["/", "/archive/2025", "2025 Archive", "ok", 200],
+  ["/catalog", "/", "Home", "ok", 200],
+  ["/catalog", "/catalog/field-manuals", "Field Manuals", "ok", 200],
+  ["/catalog", "/checkout", "Checkout", "ok", 200],
+  ["/catalog", "/editions/autumn", "Autumn Edition", "ok", 200],
+  ["/catalog", "/editions/monographs", "Monographs", "ok", 200],
+  ["/catalog/field-manuals", "/catalog", "Back to Catalog", "ok", 200],
+  ["/catalog/field-manuals", "/checkout", "Order Manual", "ok", 200],
+  ["/pricing", "/checkout", "Subscribe", "ok", 200],
+  ["/pricing", "/faq", "Billing FAQ", "ok", 200],
+  ["/about", "/legal/privacy", "Privacy Policy", "ok", 200],
+  ["/about", "/legal/terms", "Terms", "ok", 200],
+  ["/about", "/contact", "Contact", "ok", 200],
+  ["/about", "/changelog", "Changelog", "ok", 200],
+  ["/docs/print-spec", "/docs/binding", "Binding Standards", "ok", 200],
+  ["/docs/binding", "/docs/typography", "Typography Guide", "ok", 200],
+  ["/docs/typography", "/docs/glossary", "Print Glossary", "ok", 200],
+  ["/archive/2025", "/archive/2024-index", "2024 Index", "broken", 404],
+].map(([fromPath, toPath, anchorText, status, httpStatus], index) => ({
+  id: `sample-link-${index + 1}`,
+  audit_id: "sample-004",
+  page_id: null,
+  user_id: null,
+  source_url: `${SAMPLE_ORIGIN}${fromPath}`,
+  target_url: `${SAMPLE_ORIGIN}${toPath}`,
+  anchor_text: String(anchorText),
+  is_external: false,
+  rel: [],
+  nofollow: false,
+  http_status: typeof httpStatus === "number" ? httpStatus : null,
+  status: status as PersistedLinkRow["status"],
+}));
 
 export const SAMPLE_PAGES: CrawledPageSummary[] = SAMPLE_PATHS.map((entry) => {
   const url = `${SAMPLE_ORIGIN}${entry.path}`;

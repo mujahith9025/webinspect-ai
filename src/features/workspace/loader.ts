@@ -257,6 +257,23 @@ export async function loadWorkspaceContext(options?: {
     });
   }
 
+  return hydrateWorkspaceFromAudit(store, targetAudit, {
+    availableAudits,
+    isAuthenticated: Boolean(user),
+    userEmail: user?.email ?? null,
+  });
+}
+
+export async function hydrateWorkspaceFromAudit(
+  store: ReturnType<typeof createSupabaseAuditStore>,
+  targetAudit: AuditRecord,
+  options?: {
+    availableAudits?: AuditRecord[];
+    isAuthenticated?: boolean;
+    userEmail?: string | null;
+  }
+): Promise<LoadedWorkspaceContext> {
+  const availableAudits = options?.availableAudits ?? [targetAudit];
   const projectHistory = availableAudits
     .filter((a) =>
       targetAudit.project_id
@@ -267,7 +284,7 @@ export async function loadWorkspaceContext(options?: {
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     );
 
-  const currentIdx = projectHistory.findIndex((a) => a.id === targetAudit!.id);
+  const currentIdx = projectHistory.findIndex((a) => a.id === targetAudit.id);
   const previousAudit =
     currentIdx > 0
       ? (projectHistory
@@ -388,8 +405,8 @@ export async function loadWorkspaceContext(options?: {
 
   return {
     isSample: false,
-    isAuthenticated: Boolean(user),
-    userEmail: user?.email ?? null,
+    isAuthenticated: options?.isAuthenticated ?? false,
+    userEmail: options?.userEmail ?? null,
     audit: targetAudit,
     previousAudit,
     previousScores,

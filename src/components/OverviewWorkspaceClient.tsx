@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { AiMarginExplanation } from "@/components/AiMarginExplanation";
 import { CwvRuledScales } from "@/components/CwvRuledScales";
+import { ExecutiveSummaryPanel } from "@/components/ExecutiveSummaryPanel";
 import { PageField } from "@/components/PageField";
 import { SiteCore } from "@/components/SiteCore";
 import {
@@ -479,6 +481,11 @@ export function OverviewWorkspaceClient({
           {performanceMetrics.length > 0 && (
             <CwvRuledScales metrics={performanceMetrics} />
           )}
+
+          <ExecutiveSummaryPanel
+            auditId={audit?.id}
+            isPersisted={Boolean(audit && !isSample)}
+          />
         </div>
 
         {/* Right Margin Notes Column (Desktop) */}
@@ -525,6 +532,18 @@ export function OverviewWorkspaceClient({
                 }
                 critical={activeFinding.severity === "critical"}
               />
+              <AiMarginExplanation
+                key={activeFinding.id ?? activeFinding.ruleId}
+                findingId={activeFinding.id}
+                ruleId={activeFinding.ruleId}
+                category={activeFinding.category}
+                isPersisted={Boolean(
+                  audit &&
+                    !isSample &&
+                    activeFinding.id &&
+                    !activeFinding.id.startsWith("sample-")
+                )}
+              />
               <Link
                 href={`/issues/${encodeURIComponent(activeFinding.ruleId)}${auditQuery}`}
                 className="ledger-btn w-full justify-center border border-[var(--ink)] bg-[var(--paper-elevated)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--paper)] inline-flex items-center"
@@ -562,6 +581,18 @@ export function OverviewWorkspaceClient({
               howToFix={activeFinding.howToFix}
               codePatch={viewMode === "developer" ? activeFinding.codePatch : undefined}
               critical={activeFinding.severity === "critical"}
+            />
+            <AiMarginExplanation
+              key={`mobile-${activeFinding.id ?? activeFinding.ruleId}`}
+              findingId={activeFinding.id}
+              ruleId={activeFinding.ruleId}
+              category={activeFinding.category}
+              isPersisted={Boolean(
+                audit &&
+                  !isSample &&
+                  activeFinding.id &&
+                  !activeFinding.id.startsWith("sample-")
+              )}
             />
           </div>
         )}

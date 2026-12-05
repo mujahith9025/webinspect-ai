@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { getRuleMeta } from "@/analyzers/registry";
+import { AiMarginExplanation } from "@/components/AiMarginExplanation";
 import { EvidenceBlock, MarginNote } from "@/components/ledger/LedgerDataDisplay";
 import { LedgerDrawer, LedgerToast } from "@/components/ledger/LedgerOverlays";
 import {
@@ -521,6 +522,13 @@ export function FindingDetailClient({
             codePatch={viewMode === "developer" ? active.codePatch : undefined}
             critical={active.severity === "critical"}
           />
+          <AiMarginExplanation
+            key={active.id ?? active.ruleId}
+            findingId={active.id}
+            ruleId={active.ruleId}
+            category={active.category}
+            isPersisted={isPersisted}
+          />
         </aside>
       </div>
 
@@ -530,13 +538,22 @@ export function FindingDetailClient({
         title={`Margin Note — ${active.ruleId}`}
         onClose={() => setDrawerOpen(false)}
       >
-        <MarginNote
-          title={active.ruleId}
-          whyItMatters={active.whyItMatters}
-          howToFix={active.howToFix}
-          codePatch={viewMode === "developer" ? active.codePatch : undefined}
-          critical={active.severity === "critical"}
-        />
+        <div className="space-y-4">
+          <MarginNote
+            title={active.ruleId}
+            whyItMatters={active.whyItMatters}
+            howToFix={active.howToFix}
+            codePatch={viewMode === "developer" ? active.codePatch : undefined}
+            critical={active.severity === "critical"}
+          />
+          <AiMarginExplanation
+            key={`mobile-${active.id ?? active.ruleId}`}
+            findingId={active.id}
+            ruleId={active.ruleId}
+            category={active.category}
+            isPersisted={isPersisted}
+          />
+        </div>
       </LedgerDrawer>
 
       <LedgerToast

@@ -196,6 +196,46 @@ function buildSampleWorkspaceContext(params: {
             : 1,
       in_sitemap: SAMPLE_SITEMAP_URLS.includes(`${p.url}`),
       word_count: p.path === "/press" ? 65 : 420 + i * 35,
+      static_visible_text:
+        p.path === "/catalog/field-manuals"
+          ? "Loading field manuals catalog shell..."
+          : `Sample static document copy for ${p.path}. Detailed specifications and archival edition guidelines for readers.`,
+      static_word_count: p.path === "/catalog/field-manuals" ? 5 : 40 + i * 30,
+      visible_text:
+        p.path === "/catalog/field-manuals"
+          ? "Northwind Field Manuals Edition 2025. Complete field specifications, archival ink permanence ratings, and ordering table rendered via JavaScript client bundle."
+          : `Sample static document copy for ${p.path}. Detailed specifications and archival edition guidelines for readers.`,
+      static_headings:
+        p.path === "/catalog/field-manuals"
+          ? []
+          : [{ level: 1, text: `Northwind Press ${p.path}` }],
+      structured_data:
+        p.path === "/docs/print-spec"
+          ? [
+              {
+                "@context": "https://schema.org",
+                "@type": "TechArticle",
+                headline: `Northwind Press ${p.path}`,
+                author: { "@type": "Person", name: "Northwind Editorial Desk" },
+                datePublished: "2026-11-12",
+              },
+            ]
+          : p.path === "/catalog/field-manuals"
+            ? [
+                {
+                  "@context": "https://schema.org",
+                  "@type": "Product",
+                  name: "Unlisted Secret Edition Monograph",
+                },
+              ]
+            : [],
+      meta_tags: (p.path === "/docs/print-spec"
+        ? {
+            author: "Northwind Editorial Desk",
+            "article:published_time": "2026-11-12",
+          }
+        : {}) as Record<string, string>,
+      robots_meta: p.path === "/admin/preview" ? "noindex, nosnippet" : "index, follow",
     })),
     links: SAMPLE_LINKS,
     images: [],

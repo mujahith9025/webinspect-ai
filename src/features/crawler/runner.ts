@@ -6,6 +6,7 @@ import type {
   RenderedPageTelemetry,
   ScoringBreakdownLedger,
 } from "@/analyzers/types";
+import { probeLlmsTxtFiles } from "@/features/ai-readiness/probes";
 import { renderPageInSandbox } from "@/features/crawler/browser-render";
 import {
   createInitialCheckpoint,
@@ -822,12 +823,15 @@ export async function runCrawlStep(
         seedOrigin
       );
 
-      const discoveredSitemaps = await discoverSitemapUrls(
-        robots.sitemaps,
-        checkpoint.origin,
-        effectiveLimits.maxPages,
-        guardOptions
-      );
+      const [discoveredSitemaps, llmsTxtProbe] = await Promise.all([
+        discoverSitemapUrls(
+          robots.sitemaps,
+          checkpoint.origin,
+          effectiveLimits.maxPages,
+          guardOptions
+        ),
+        probeLlmsTxtFiles(checkpoint.origin, guardOptions).catch(() => null),
+      ]);
 
       if (discoveredSitemaps.length > 0) {
         checkpoint = enqueueDiscoveredUrls(
@@ -857,6 +861,9 @@ export async function runCrawlStep(
         started_at: audit.started_at ?? nowIso,
         pages_discovered: checkpoint.totalDiscovered,
         sitemap_urls: discoveredSitemaps,
+        robots_txt_raw: robots?.rawText ?? null,
+        robots_txt_status: robots?.statusCode ?? null,
+        llms_txt_probe: llmsTxtProbe,
         progress: 5,
       });
       if (updatedAudit) audit = updatedAudit;
@@ -1072,8 +1079,8 @@ export async function runCrawlStep(
         continue;
       }
 
-      // Extract static HTML first
-      let extracted = extractPageData({
+      // Extract static HTML first and preserve pre-JS text/headings for Phase 13 diff
+      const staticExtracted = extractPageData({
         url: nextEntry.canonicalUrl,
         finalUrl: fetchRes.finalUrl,
         httpStatus: fetchRes.status,
@@ -1084,6 +1091,7 @@ export async function runCrawlStep(
         loadMs: staticLoadMs,
         byteSize: fetchRes.byteLength,
       });
+      let extracted = staticExtracted;
 
       const jsAssessment = assessJsDependency(fetchRes.body);
       let renderedMetrics: RenderedPageTelemetry | null = null;
@@ -1198,6 +1206,9 @@ export async function runCrawlStep(
         inSitemap:
           nextEntry.source === "sitemap" ||
           Boolean(checkpoint.sitemapUrls?.includes(nextEntry.canonicalUrl)),
+        staticVisibleText: staticExtracted.visibleText,
+        staticWordCount: staticExtracted.wordCount,
+        staticHeadings: staticExtracted.headings,
       });
       if (renderedMetrics?.screenshotPngBase64 && store.uploadScreenshot) {
         await store.uploadScreenshot({

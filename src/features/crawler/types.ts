@@ -140,6 +140,7 @@ export interface RobotsEvaluation {
   allowSeed: boolean;
   crawlDelayMs: number | null;
   sitemaps: string[];
+  rawText?: string | null;
   isAllowed: (url: string) => boolean;
   blockReason?: string;
 }

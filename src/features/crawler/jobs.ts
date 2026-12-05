@@ -96,6 +96,9 @@ export interface AuditRecord {
   pages_crawled: number;
   pages_blocked: number;
   sitemap_urls?: string[];
+  robots_txt_raw?: string | null;
+  robots_txt_status?: number | null;
+  llms_txt_probe?: unknown | null;
   overall_score: number | null;
   scoring_breakdown?: ScoringBreakdownLedger | null;
   site_blocker_reason?: string | null;
@@ -145,6 +148,9 @@ export interface PersistedPageRow {
   error_reason: string | null;
   screenshot_path: string | null;
   in_sitemap?: boolean;
+  static_visible_text?: string | null;
+  static_word_count?: number | null;
+  static_headings?: unknown[];
   raw_html?: string | null;
   rendered_metrics?: RenderedPageTelemetry | null;
   measured_at: string | null;
@@ -292,6 +298,9 @@ export interface UpsertPageInput {
   renderedMetrics?: RenderedPageTelemetry | null;
   screenshotPath?: string | null;
   inSitemap?: boolean;
+  staticVisibleText?: string | null;
+  staticWordCount?: number | null;
+  staticHeadings?: unknown[];
 }
 
 export interface UpsertFailedPageInput {
@@ -864,6 +873,9 @@ export function createSupabaseAuditStore(
         renderedMetrics,
         screenshotPath,
         inSitemap,
+        staticVisibleText,
+        staticWordCount,
+        staticHeadings,
       } = input;
       const status = crawlStatus ?? mapExtractedPageToCrawlStatus(page);
       const nowIso = new Date().toISOString();
@@ -908,6 +920,9 @@ export function createSupabaseAuditStore(
         byte_size: page.byteSize,
         error_reason: errorReason ?? null,
         in_sitemap: Boolean(inSitemap),
+        static_visible_text: staticVisibleText ?? null,
+        static_word_count: staticWordCount ?? null,
+        static_headings: staticHeadings ?? [],
         raw_html: boundedHtml,
         measured_at: nowIso,
       };

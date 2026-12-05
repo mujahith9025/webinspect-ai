@@ -299,6 +299,12 @@ export function OverviewWorkspaceClient({
             Site Structure Map
           </Link>
           <Link
+            href={`/ai-readiness${auditQuery}`}
+            className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+          >
+            AI Search Readiness
+          </Link>
+          <Link
             href="/history"
             className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
           >

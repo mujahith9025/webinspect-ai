@@ -127,6 +127,7 @@ export async function fetchAndParseRobots(
       allowSeed,
       crawlDelayMs: null,
       sitemaps: [],
+      rawText: null,
       isAllowed: (url: string) => isSameOriginHttpUrl(url, origin),
     };
   }
@@ -154,6 +155,7 @@ export async function fetchAndParseRobots(
     allowSeed,
     crawlDelayMs,
     sitemaps,
+    rawText: response.body,
     isAllowed,
     ...(allowSeed
       ? {}

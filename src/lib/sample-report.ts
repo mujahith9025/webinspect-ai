@@ -424,3 +424,53 @@ export const SAMPLE_COMPARE_BASELINES = [
     status: "not_measured" as const,
   },
 ] as const;
+
+export const SAMPLE_ROBOTS_TXT = `# Sample Northwind Press robots.txt
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /checkout
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Perplexity-User
+Disallow: /
+
+User-agent: *
+Allow: /
+Disallow: /checkout
+Disallow: /admin/
+
+Sitemap: https://northwind-press.example/sitemap.xml`;
+
+export const SAMPLE_LLMS_PROBE = {
+  checkedAt: "2026-12-05T09:00:00.000Z",
+  llmsTxt: {
+    present: true,
+    statusCode: 200,
+    title: "Northwind Press",
+    summaryQuote:
+      "Archival printing guides, binding tolerances, and paper specifications.",
+    linkCount: 4,
+    validMarkdownStructure: true,
+    preview:
+      "# Northwind Press\n> Archival printing guides, binding tolerances, and paper specifications.\n\n## Documentation\n- [Print Spec](/docs/print-spec): Official offset tolerance sheets.\n- [Binding Guide](/docs/binding): Thread-sewn monograph tolerances.",
+  },
+  llmsFullTxt: {
+    present: false,
+    statusCode: 404,
+    byteLength: null,
+  },
+} as const;

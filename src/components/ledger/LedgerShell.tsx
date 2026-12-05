@@ -203,6 +203,36 @@ export function LedgerShell({
           <span>WebInspect AI — Deterministic Website Inspection Ledger</span>
           <div className="flex flex-wrap items-center gap-4">
             <Link
+              href="/status"
+              className="underline underline-offset-4 hover:text-[var(--ink)]"
+            >
+              Status
+            </Link>
+            <Link
+              href="/help"
+              className="underline underline-offset-4 hover:text-[var(--ink)]"
+            >
+              Help
+            </Link>
+            <Link
+              href="/bot"
+              className="underline underline-offset-4 hover:text-[var(--ink)]"
+            >
+              Crawler
+            </Link>
+            <Link
+              href="/privacy"
+              className="underline underline-offset-4 hover:text-[var(--ink)]"
+            >
+              Privacy
+            </Link>
+            <Link
+              href="/terms"
+              className="underline underline-offset-4 hover:text-[var(--ink)]"
+            >
+              Terms
+            </Link>
+            <Link
               href="/settings"
               className="underline underline-offset-4 hover:text-[var(--ink)]"
             >

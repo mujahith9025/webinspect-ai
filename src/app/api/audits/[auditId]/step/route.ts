@@ -10,6 +10,11 @@ import {
 import { runCrawlStep } from "@/features/crawler/runner";
 import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quota";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
+import {
+  emitProductionMetric,
+  logOperationalEvent,
+  withServerSpan,
+} from "@/lib/observability/telemetry";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
@@ -94,14 +99,43 @@ export async function POST(
     );
   }
 
-  const result = await runCrawlStep({
-    store,
-    auditId,
-    workerId: `api-${crypto.randomUUID()}`,
-    batchSize,
-    collectRenderedTelemetry: true,
-    runAnalyzers: true,
+  const startedAt = performance.now();
+  const result = await withServerSpan(
+    "audit.step.execute",
+    { auditId, batchSize },
+    () =>
+      runCrawlStep({
+        store,
+        auditId,
+        workerId: `api-${crypto.randomUUID()}`,
+        batchSize,
+        collectRenderedTelemetry: true,
+        runAnalyzers: true,
+      })
+  );
+
+  const durationMs = Math.round(performance.now() - startedAt);
+  emitProductionMetric("audit.step.duration_ms", durationMs, {
+    status: result.status,
   });
+  if (
+    result.status === "done" ||
+    result.status === "partial" ||
+    result.status === "failed"
+  ) {
+    emitProductionMetric("audit.completed", 1, { status: result.status });
+    logOperationalEvent(
+      result.status === "failed" ? "warn" : "info",
+      "audit.terminal",
+      {
+        auditId,
+        status: result.status,
+        durationMs,
+        pagesProcessed: result.pagesProcessedInBatch,
+        pagesCrawled: result.pagesCrawled,
+      }
+    );
+  }
 
   return NextResponse.json(result);
 }

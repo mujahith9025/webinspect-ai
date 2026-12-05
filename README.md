@@ -1,44 +1,59 @@
-# WebInspect AI
+# WebInspect AI — The Inspection Ledger
 
-Deterministic website quality inspection ledger for SEO, performance, accessibility, links, images, and content — with AI-assisted explanation, grouping, and fix drafting.
+Deterministic website inspection ledger that audits public web origins across **Technical SEO**, **Performance & Core Web Vitals**, **Accessibility (WCAG 2.2 AA)**, **Broken Links**, **Images**, **Content**, and **Passive Security Hygiene**, backed by selector-level evidence, weighted health scoring (`25 · 25 · 20 · 10 · 10 · 10`), and strictly grounded AI reporting.
 
-## Stack
+---
 
-- **Framework**: Next.js 16 (App Router, TypeScript `strict: true`)
-- **Platform**: Vercel (`vercel.ts` on Node.js / Fluid Compute)
-- **Data & Auth**: Supabase (`@supabase/ssr`, `@supabase/supabase-js`)
-- **AI Layer**: Vercel AI SDK + AI Gateway (planned Phase 3)
-- **Inspection & Testing**: PageSpeed Insights API, `axe-core`, HTML parser, Playwright
+## Core Architecture
 
-## Planning & Architecture Documentation
+- **Framework:** Next.js 16.5 (App Router, Turbopack, `cacheComponents`, Partial Prefetching) + TypeScript + Tailwind CSS v4
+- **Database, Auth & Storage:** Supabase Postgres (RLS on every user table), Supabase Auth (Magic Link + Google OAuth), Supabase Realtime, and private Storage buckets (`audit-screenshots`, `audit-reports`)
+- **Crawler & Headless Sandbox:** Socket-pinned SSRF-guarded crawler (`src/features/crawler/guard.ts`), `robots-parser`, sitemap discovery, Cheerio static extraction, Playwright / `@vercel/sandbox` dynamic telemetry + `axe-core` accessibility probing
+- **Performance & Scoring:** PageSpeed Insights API with runtime caching, Lab vs CrUX Field separation, deterministic formula `max(0, 100 - sum(penalty * reach))`
+- **Grounded AI & Reporting:** Vercel AI Gateway (`ai` SDK v7, `Output.object`) with strict evidence delimiters (`<untrusted_crawled_content>`), deterministic fallback when AI credentials are absent, B&W archival PDF export (`pdf-lib`), and SHA-256 hashed expiring/revocable `noindex` share links (`/r/[token]`)
+- **Observability & Security:** Vercel BotID + hashed-IP rate limiting, strict CSP & HSTS headers, OpenTelemetry (`@vercel/otel` + `@opentelemetry/api`), sanitized JSON logs, `@vercel/functions` `metric()`, and `/status` monitoring alerts
 
-- [Skill & Tool Inventory](docs/skill-map.md) — all 82 mounted skills mapped with real purpose, phase, overlaps, and conflicts
-- [Product Requirements Document](docs/PRD.md) — 7 personas, user stories, v1/v2/v3 scope, and success metrics
-- [System Architecture & ADRs](docs/architecture.md) — pipeline, SSRF guard, Supabase RLS schema, Hobby/Free limits & fallbacks, and CWV budgets
-- [Design Contract ("The Inspection Ledger")](docs/design-contract.md) — tokens, signature elements, screen inventory, and user journeys
+---
 
-## Local Development
-
-1. Copy `.env.example` to `.env.local` and populate required variables.
-2. Install dependencies:
+## Quick Start (Local Development)
 
 ```bash
 npm install
+npx playwright install chromium firefox
 ```
 
-3. Run quality checks and tests:
+Create `.env.local`:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL="https://<your-project>.supabase.co"
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="<publishable-key>"
+SUPABASE_SECRET_KEY="<service-role-secret>"
+GUEST_TOKEN_SECRET="<random-32+-char-hmac-secret>"
+NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+# Optional production keys (graceful Not-measured / fallback without them):
+# PSI_API_KEY="..."
+# AI_GATEWAY_API_KEY="..."
+# OPS_ALERT_WEBHOOK_URL="https://..."
+```
+
+Run checks and start dev server:
 
 ```bash
+npm run dev
 npm run typecheck
 npm run lint
+npm test
 npm run build
 npm run test:e2e
 ```
 
-4. Start the development server:
+---
 
-```bash
-npm run dev
-```
+## Documentation Index
 
-Open [http://localhost:3000](http://localhost:3000) or inspect `/api/health` for live runtime readiness. Any unconfigured integration reports `not measured` rather than `passed`.
+- [User Guide](docs/user-guide.md) (also served live at `/help`)
+- [API Notes & Endpoints](docs/api-notes.md)
+- [Production Release, Backups & Rollback Runbook](docs/production-runbook.md)
+- [Demo Kit & Academic Report Outline](docs/demo-kit.md)
+- [Phase 8 Security, Quality, Load & Design Report](docs/phase8-security-quality-test-report.md)
+- Public Ledger Pages: `/status`, `/help`, `/bot`, `/privacy`, `/terms`, `/rules`, `/design`

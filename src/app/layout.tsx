@@ -18,9 +18,33 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://webinspect-ai.vercel.app"
+  ),
   title: "WebInspect AI — Website Inspection Ledger",
   description:
     "Deterministic website quality inspection ledger for SEO, performance, accessibility, links, images, and content.",
+  openGraph: {
+    title: "WebInspect AI — The Inspection Ledger",
+    description:
+      "Deterministic website inspection ledger with selector evidence, weighted site health, Core Web Vitals, and grounded AI reporting.",
+    type: "website",
+    images: [
+      {
+        url: "/og-ledger.png",
+        width: 1200,
+        height: 630,
+        alt: "WebInspect AI — The Inspection Ledger weighted 6-layer social preview card",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "WebInspect AI — The Inspection Ledger",
+    description:
+      "Deterministic website quality audit with grounded explanations and B&W ledger PDF reports.",
+    images: ["/og-ledger.png"],
+  },
 };
 
 const themeInitScript = `

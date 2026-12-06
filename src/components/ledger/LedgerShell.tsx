@@ -26,6 +26,8 @@ const INDEX_SECTIONS = [
   { code: "15", href: "/structure", label: "Site Map" },
   { code: "16", href: "/ai-readiness", label: "AI Ready" },
   { code: "17", href: "/ask", label: "Enquiry" },
+  { code: "18", href: "/portfolio", label: "Portfolio" },
+  { code: "19", href: "/team", label: "Team" },
 ] as const;
 
 export function LedgerShell({

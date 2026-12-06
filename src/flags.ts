@@ -7,6 +7,7 @@ export const GITHUB_ISSUES_FLAG_KEY = "github-issues-enabled" as const;
 export const SITE_STRUCTURE_MAP_FLAG_KEY = "site-structure-map-enabled" as const;
 export const AI_READINESS_FLAG_KEY = "ai-readiness-enabled" as const;
 export const ASK_YOUR_AUDIT_FLAG_KEY = "ask-your-audit-enabled" as const;
+export const TEAMS_PORTFOLIOS_FLAG_KEY = "teams-portfolios-enabled" as const;
 
 export type V2RolloutStage = "off" | "owner" | "test_users" | "everyone";
 
@@ -197,6 +198,24 @@ export const askYourAuditEnabledFlag = flag<boolean, WebInspectEntities>({
     : { decide: buildFallbackDecider("ASK_YOUR_AUDIT_ENABLED") }),
 });
 
+/**
+ * Master kill switch & staged rollout flag for Version 3 Phase 16 Teams & Client Portfolios.
+ */
+export const teamsPortfoliosEnabledFlag = flag<boolean, WebInspectEntities>({
+  key: TEAMS_PORTFOLIOS_FLAG_KEY,
+  description:
+    "Controls Phase 16 organizations, invitations, RBAC roles, client folders, portfolio register, tasks, quotas, and multi-tenant RLS.",
+  defaultValue: true,
+  options: [
+    { label: "Enabled", value: true },
+    { label: "Disabled", value: false },
+  ],
+  identify: identifyWebInspectUser,
+  ...(hasVercelFlagAuth
+    ? { adapter: vercelAdapter<boolean, WebInspectEntities>() }
+    : { decide: buildFallbackDecider("TEAMS_PORTFOLIOS_ENABLED") }),
+});
+
 async function evaluateTargetedFlag(
   flagDef: typeof scheduledAuditsEnabledFlag,
   envVarName: string,
@@ -288,6 +307,16 @@ export async function isAskYourAuditEnabled(
   return evaluateTargetedFlag(
     askYourAuditEnabledFlag,
     "ASK_YOUR_AUDIT_ENABLED",
+    context
+  );
+}
+
+export async function isTeamsPortfoliosEnabled(
+  context?: FlagEvaluationContext
+): Promise<boolean> {
+  return evaluateTargetedFlag(
+    teamsPortfoliosEnabledFlag,
+    "TEAMS_PORTFOLIOS_ENABLED",
     context
   );
 }

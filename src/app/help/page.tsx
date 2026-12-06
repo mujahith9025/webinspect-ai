@@ -157,6 +157,27 @@ export default function HelpPage() {
           </p>
         </section>
 
+        <section className="space-y-3 border-b pb-6">
+          <h2 className="text-lg font-semibold">
+            7. Teams &amp; Client Portfolios (/portfolio, /team)
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Organize websites into client folders under an organization on{" "}
+            <Link href="/team" className="underline text-[var(--ink)]">
+              Team &amp; Folders (/team)
+            </Link>{" "}
+            with four roles (<code>owner</code>, <code>admin</code>,{" "}
+            <code>analyst</code>, and read-only folder-scoped <code>client_viewer</code>
+            ), safely migrate personal projects with full audit history, assign
+            due-dated remediation tasks, enforce free-plan monthly quotas, and review
+            every client row with a miniature Site Core on the{" "}
+            <Link href="/portfolio" className="underline text-[var(--ink)]">
+              Client Portfolio Register (/portfolio)
+            </Link>
+            .
+          </p>
+        </section>
+
         <div className="flex flex-wrap gap-3 font-mono-ledger text-xs">
           <Link
             href="/rules"

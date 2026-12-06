@@ -9,6 +9,8 @@ export const PROTECTED_PAGE_PREFIXES = [
   "/reports",
   "/schedules",
   "/alerts",
+  "/portfolio",
+  "/team",
 ] as const;
 
 export const PROTECTED_API_PREFIXES = [
@@ -21,6 +23,9 @@ export const PROTECTED_API_PREFIXES = [
   "/api/notifications/channels",
   "/api/integrations",
   "/api/github",
+  "/api/orgs",
+  "/api/portfolio",
+  "/api/tasks",
 ] as const;
 
 export const LEDGER_CONTENT_SECURITY_POLICY = [

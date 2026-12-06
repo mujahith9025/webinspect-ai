@@ -3,6 +3,7 @@ import { createFlagsDiscoveryEndpoint } from "flags/next";
 import {
   aiReadinessEnabledFlag,
   askYourAuditEnabledFlag,
+  brandedReportingEnabledFlag,
   githubIssuesEnabledFlag,
   scheduledAuditsEnabledFlag,
   siteStructureMapEnabledFlag,
@@ -17,5 +18,6 @@ export const GET = createFlagsDiscoveryEndpoint(async () => {
     aiReadinessEnabledFlag,
     askYourAuditEnabledFlag,
     teamsPortfoliosEnabledFlag,
+    brandedReportingEnabledFlag,
   });
 });

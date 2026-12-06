@@ -76,7 +76,68 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Cache-Control",
-            value: "private, no-store",
+            value: "private, no-store, max-age=0",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "no-store",
+          },
+          {
+            key: "Vary",
+            value:
+              "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Cookie, Authorization, Host, Accept-Encoding",
+          },
+        ],
+      },
+      {
+        source: "/reports",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "private, no-store, max-age=0",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "no-store",
+          },
+          {
+            key: "Vary",
+            value:
+              "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Cookie, Authorization, Host, Accept-Encoding",
+          },
+        ],
+      },
+      {
+        source: "/api/reports/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "private, no-store, max-age=0",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "no-store",
+          },
+          {
+            key: "Vary",
+            value: "Cookie, Authorization, Host",
+          },
+        ],
+      },
+      {
+        source: "/api/r/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "private, no-store, max-age=0",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "no-store",
+          },
+          {
+            key: "Vary",
+            value: "Cookie, Authorization, Host",
           },
         ],
       },

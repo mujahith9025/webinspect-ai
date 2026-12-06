@@ -178,6 +178,24 @@ export default function HelpPage() {
           </p>
         </section>
 
+        <section className="space-y-3 border-b pb-6">
+          <h2 className="text-lg font-semibold">
+            8. Branded Reporting Studio &amp; Client Portal (/reports, /r/[token])
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Configure your agency logo (`.svg`/`.png`), WCAG AA contrast-checked accent
+            colour, optional verified custom domain, and section builder across{" "}
+            <code>executive</code>, <code>developer</code>, and <code>progress</code>{" "}
+            templates on{" "}
+            <Link href="/reports" className="underline text-[var(--ink)]">
+              Reports (/reports)
+            </Link>
+            . Method &amp; Limitations stay locked in every PDF and read-only Client
+            Portal link, scheduled deliveries await explicit approval before sending,
+            and all client routes enforce <code>private, no-store</code> isolation.
+          </p>
+        </section>
+
         <div className="flex flex-wrap gap-3 font-mono-ledger text-xs">
           <Link
             href="/rules"

@@ -262,7 +262,8 @@ describe("Phase 14 — Hardening, Security, Staged Flags, V2 Monitoring & Proven
       const shareRule = headers!.find((h) => h.source === "/r/:path*");
       const shareMap = new Map(shareRule!.headers.map((h) => [h.key, h.value]));
       expect(shareMap.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive");
-      expect(shareMap.get("Cache-Control")).toBe("private, no-store");
+      expect(shareMap.get("Cache-Control")).toContain("private, no-store");
+      expect(shareMap.get("CDN-Cache-Control")).toBe("no-store");
     });
 
     it("rejects forged webhooks, tampered unsubscribe tokens, and mismatched encryption keys", () => {

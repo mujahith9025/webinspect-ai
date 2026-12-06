@@ -8,6 +8,7 @@ export const SITE_STRUCTURE_MAP_FLAG_KEY = "site-structure-map-enabled" as const
 export const AI_READINESS_FLAG_KEY = "ai-readiness-enabled" as const;
 export const ASK_YOUR_AUDIT_FLAG_KEY = "ask-your-audit-enabled" as const;
 export const TEAMS_PORTFOLIOS_FLAG_KEY = "teams-portfolios-enabled" as const;
+export const BRANDED_REPORTING_FLAG_KEY = "branded-reporting-enabled" as const;
 
 export type V2RolloutStage = "off" | "owner" | "test_users" | "everyone";
 
@@ -216,6 +217,24 @@ export const teamsPortfoliosEnabledFlag = flag<boolean, WebInspectEntities>({
     : { decide: buildFallbackDecider("TEAMS_PORTFOLIOS_ENABLED") }),
 });
 
+/**
+ * Master kill switch & staged rollout flag for Version 3 Phase 17 Branded Reporting.
+ */
+export const brandedReportingEnabledFlag = flag<boolean, WebInspectEntities>({
+  key: BRANDED_REPORTING_FLAG_KEY,
+  description:
+    "Controls Phase 17 agency brand kits, WCAG contrast validation, branded PDF/web templates, section builder, scheduled approval queue, custom domains, and client portal interactions.",
+  defaultValue: true,
+  options: [
+    { label: "Enabled", value: true },
+    { label: "Disabled", value: false },
+  ],
+  identify: identifyWebInspectUser,
+  ...(hasVercelFlagAuth
+    ? { adapter: vercelAdapter<boolean, WebInspectEntities>() }
+    : { decide: buildFallbackDecider("BRANDED_REPORTING_ENABLED") }),
+});
+
 async function evaluateTargetedFlag(
   flagDef: typeof scheduledAuditsEnabledFlag,
   envVarName: string,
@@ -317,6 +336,16 @@ export async function isTeamsPortfoliosEnabled(
   return evaluateTargetedFlag(
     teamsPortfoliosEnabledFlag,
     "TEAMS_PORTFOLIOS_ENABLED",
+    context
+  );
+}
+
+export async function isBrandedReportingEnabled(
+  context?: FlagEvaluationContext
+): Promise<boolean> {
+  return evaluateTargetedFlag(
+    brandedReportingEnabledFlag,
+    "BRANDED_REPORTING_ENABLED",
     context
   );
 }

@@ -26,6 +26,7 @@ export const PROTECTED_API_PREFIXES = [
   "/api/orgs",
   "/api/portfolio",
   "/api/tasks",
+  "/api/reports/approvals",
 ] as const;
 
 export const LEDGER_CONTENT_SECURITY_POLICY = [
@@ -74,10 +75,44 @@ export function isProtectedApiPath(pathname: string): boolean {
   );
 }
 
+export function isPrivateBrandedReportPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/r/") ||
+    pathname.startsWith("/reports") ||
+    pathname.startsWith("/api/reports") ||
+    pathname.startsWith("/api/r/")
+  );
+}
+
+export function extractCustomDomainHeader(request: NextRequest): string | null {
+  const hostRaw = (
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    ""
+  )
+    .split(",")[0]
+    ?.trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "");
+  if (
+    !hostRaw ||
+    hostRaw === "localhost" ||
+    hostRaw === "127.0.0.1" ||
+    hostRaw.endsWith(".vercel.app")
+  ) {
+    return null;
+  }
+  return hostRaw;
+}
+
 export async function handleProxySession(request: NextRequest) {
   const requestId = request.headers.get("x-request-id")?.trim() || crypto.randomUUID();
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-request-id", requestId);
+  const customHost = extractCustomDomainHeader(request);
+  if (customHost) {
+    requestHeaders.set("x-webinspect-custom-domain", customHost);
+  }
 
   let response = NextResponse.next({
     request: {
@@ -136,6 +171,12 @@ export async function handleProxySession(request: NextRequest) {
     signInUrl.searchParams.set("next", pathname);
     const redirectResponse = NextResponse.redirect(signInUrl);
     return applyLedgerSecurityHeaders(redirectResponse, requestId);
+  }
+
+  if (isPrivateBrandedReportPath(pathname)) {
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    response.headers.set("CDN-Cache-Control", "no-store");
+    response.headers.set("Vary", "Cookie, Authorization, Host");
   }
 
   return applyLedgerSecurityHeaders(response, requestId);

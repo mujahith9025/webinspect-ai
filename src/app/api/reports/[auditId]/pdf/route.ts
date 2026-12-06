@@ -12,7 +12,14 @@ import {
   createSupabaseAuditStore,
 } from "@/features/crawler/jobs";
 import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quota";
+import { loadLogoPngBytesForBranding } from "@/features/reports/approvals";
+import { getOrgBranding } from "@/features/reports/branding";
 import { generateInspectionPdfBytes } from "@/features/reports/pdf-generator";
+import {
+  normalizeReportSections,
+  normalizeReportTemplate,
+} from "@/features/reports/templates";
+import { loadReportProgressSummary } from "@/features/reports/progress";
 import { hydrateWorkspaceFromAudit } from "@/features/workspace/loader";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
 import {
@@ -81,6 +88,35 @@ export async function GET(
   });
 
   const includeAi = request.nextUrl.searchParams.get("includeAi") !== "0";
+  const templateParam = request.nextUrl.searchParams.get("template");
+  const sectionsParam = request.nextUrl.searchParams.get("sections");
+  const branding = auth.audit.org_id
+    ? await getOrgBranding(admin, auth.audit.org_id)
+    : null;
+  const template = templateParam
+    ? normalizeReportTemplate(templateParam)
+    : branding?.defaultTemplate;
+  const parsedSections = sectionsParam
+    ? normalizeReportSections(sectionsParam.split(","), template)
+    : branding?.sectionOrder;
+
+  const logoPngBytes = branding?.logoStoragePath
+    ? await loadLogoPngBytesForBranding(admin, branding.logoStoragePath)
+    : null;
+
+  const comparisonSummary =
+    template === "progress"
+      ? await loadReportProgressSummary({
+          store,
+          currentAudit: auth.audit,
+          currentScores: workspace.scores,
+          currentPages: workspace.pages,
+          currentFindings: workspace.rawFindings,
+          baselineCandidate: workspace.previousAudit,
+          availableAudits: workspace.availableAudits,
+        })
+      : null;
+
   let executiveSummary = null;
   if (includeAi) {
     try {
@@ -115,12 +151,19 @@ export async function GET(
         performanceMetrics: workspace.performanceMetrics,
         executiveSummary,
         includeAiSummary: includeAi,
+        branding,
+        template,
+        sections: parsedSections,
+        logoPngBytes,
+        comparisonSummary,
       })
   );
 
   // Best-effort archival persistence to audit-reports storage bucket + reports table
   try {
-    const storagePath = `audits/${auth.audit.id}/inspection-ledger.pdf`;
+    const storagePath = auth.audit.org_id
+      ? `reports/${auth.audit.org_id}/root/${auth.audit.id}/inspection-ledger.pdf`
+      : `audits/${auth.audit.id}/inspection-ledger.pdf`;
     await admin.storage.from("audit-reports").upload(storagePath, pdfBytes, {
       contentType: "application/pdf",
       upsert: true,
@@ -166,7 +209,9 @@ export async function GET(
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="webinspect-${filenameHost}-ledger.pdf"`,
-      "Cache-Control": "private, no-store",
+      "Cache-Control": "private, no-store, max-age=0",
+      "CDN-Cache-Control": "no-store",
+      Vary: "Cookie, Authorization, Host",
       "X-Robots-Tag": "noindex, nofollow, noarchive",
     },
   });

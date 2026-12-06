@@ -51,3 +51,10 @@ Semantic design system specification authored with `stitch-design-taste` and gro
 
 - **Motion**: `140ms` fast (`--motion-fast`), `200ms` base (`--motion-base`), `cubic-bezier(0.2, 0.8, 0.2, 1)`. Compositor-only (`transform`, `opacity`, discrete colors). `prefers-reduced-motion: reduce` clamps durations to `0.01ms`.
 - **Banned**: Purple/blue gradients, glassmorphism, glowing blobs, sparkle/robot icons, chat-bubble primary UI, 3-card SaaS feature rows, donut score gauges, emoji icons, filler marketing copy.
+
+## 6. Phase 17 Branded Dossier & Client Portal Extension (Hybrid Specimen)
+
+- **Selected Visual Direction**: **Hybrid Dossier** approved in `phase17-directions.md` — combining **Direction C's** left Brand Kit & Section Builder Studio (`Executive | Developer | Progress` templates, reorderable sections, live WCAG meter, approval queue), **Direction B's** agency accent band + live AA contrast ratio badge, **Direction A's** calm bubble-free mobile Client Portal cards, and **`industrial-brutalist-ui` rules scoped strictly to data grids** (90° `1px solid` hairline cells, uppercase monospace coordinates/column headers, `tabular-nums`, severity marks `◆` / `▲`).
+- **Agency Accent Contrast Calibration**: Agency-configured accent hex (`default #B92F18`) must pass deterministic WCAG 2.2 AA relative luminance checks against Paper (`#F4F3EE`, `>= 3.0:1` UI/large accents) and foreground inverse ink (`>= 4.5:1` for header bands/buttons). Low-contrast choices display the exact computed ratio (`AA FAIL`) with one-click darkening/contrast-safe suggestion.
+- **Quiet 3D Dossier Cover (`SiteCore3DCover`)**: Optional lazy-loaded Three.js orthographic stacked 6-layer wireframe Site Core specimen rendered behind a static-first SVG cover fallback (`prefers-reduced-motion: reduce`, low-spec devices, or toggle switch automatically stay 100% static 2D).
+- **Mandatory Non-Removable Method Ledger**: Every printed PDF and web report pins **Scope, Method & Measurement Limitations** permanently visible across `executive`, `developer`, and `progress` templates — the section builder allows reordering/toggling other blocks but locks `method_limitations` enabled.

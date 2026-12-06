@@ -381,7 +381,9 @@ export async function recordScheduleExecutionOutcome(params: {
 }): Promise<{ autoPaused: boolean; consecutiveFailures: number }> {
   const { data: sched } = await params.admin
     .from("schedules")
-    .select("id, user_id, project_id, consecutive_failures")
+    .select(
+      "id, user_id, project_id, org_id, consecutive_failures, include_branded_report, report_template"
+    )
     .eq("id", params.scheduleId)
     .maybeSingle();
 
@@ -408,6 +410,25 @@ export async function recordScheduleExecutionOutcome(params: {
         last_run_status: "completed",
       })
       .eq("id", params.scheduleId);
+
+    if (sched.include_branded_report && sched.org_id && params.auditId) {
+      try {
+        const { createPendingReportApproval } =
+          await import("@/features/reports/approvals");
+        await createPendingReportApproval(params.admin, {
+          orgId: sched.org_id as string,
+          auditId: params.auditId,
+          scheduleId: sched.id as string,
+          createdBy: sched.user_id as string,
+          template:
+            (sched.report_template as "executive" | "developer" | "progress") ??
+            "executive",
+        });
+      } catch {
+        // Non-fatal: schedule completion stays intact even if approval queueing errors
+      }
+    }
+
     return { autoPaused: false, consecutiveFailures: 0 };
   }
 

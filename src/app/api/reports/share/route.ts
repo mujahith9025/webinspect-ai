@@ -7,10 +7,15 @@ import {
   createSupabaseAuditStore,
 } from "@/features/crawler/jobs";
 import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quota";
+import { getOrgBranding } from "@/features/reports/branding";
 import {
   createReportShareLink,
   listReportSharesForAudit,
 } from "@/features/reports/shares";
+import {
+  normalizeReportSections,
+  normalizeReportTemplate,
+} from "@/features/reports/templates";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -24,6 +29,8 @@ const CreateShareSchema = z.object({
     .max(24 * 90)
     .optional(),
   includeAi: z.boolean().optional(),
+  template: z.enum(["executive", "developer", "progress"]).optional(),
+  sections: z.array(z.string()).max(12).optional(),
 });
 
 async function resolveCallerIdentity() {
@@ -115,7 +122,8 @@ export async function POST(request: NextRequest) {
   const auth = await authorizeAuditAccess(
     createSupabaseAuditStore(admin),
     parsed.data.auditId,
-    identity
+    identity,
+    { requireWrite: true }
   );
 
   if (!auth.ok) {
@@ -129,14 +137,28 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const branding = auth.audit.org_id
+    ? await getOrgBranding(admin, auth.audit.org_id)
+    : null;
+  const template = parsed.data.template
+    ? normalizeReportTemplate(parsed.data.template)
+    : (branding?.defaultTemplate ?? "executive");
+  const sections = parsed.data.sections
+    ? normalizeReportSections(parsed.data.sections, template)
+    : branding?.sectionOrder;
+
   const created = await createReportShareLink({
     admin,
     auditId: parsed.data.auditId,
     userId: identity.userId,
+    orgId: auth.audit.org_id ?? null,
     guestTokenHash: identity.guestTokenHash,
     label: parsed.data.label,
     expiresInHours: parsed.data.expiresInHours,
     includeAi: parsed.data.includeAi,
+    template,
+    sections,
+    brandingSnapshot: branding,
   });
 
   return NextResponse.json(
@@ -146,6 +168,13 @@ export async function POST(request: NextRequest) {
       rawToken: created.rawToken,
       sharePath: created.sharePath,
     },
-    { status: 201 }
+    {
+      status: 201,
+      headers: {
+        "Cache-Control": "private, no-store, max-age=0",
+        "CDN-Cache-Control": "no-store",
+        Vary: "Cookie, Authorization, Host",
+      },
+    }
   );
 }

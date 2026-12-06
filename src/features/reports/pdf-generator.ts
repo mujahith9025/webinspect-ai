@@ -1,11 +1,36 @@
-import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from "pdf-lib";
+import {
+  PDFDocument,
+  type PDFFont,
+  type PDFImage,
+  type PDFPage,
+  rgb,
+  StandardFonts,
+} from "pdf-lib";
 import { getRuleMeta } from "@/analyzers/registry";
 import type { GroundedExecutiveSummaryPayload } from "@/features/ai/schemas";
 import type {
   AuditRecord,
   PersistedPerformanceMetricRow,
 } from "@/features/crawler/jobs";
+import { parseHexRgb, type AgencyBrandProfile } from "@/features/reports/branding";
+import {
+  normalizeReportSections,
+  normalizeReportTemplate,
+  TEMPLATE_METADATA,
+  type ReportSectionId,
+  type ReportTemplateId,
+} from "@/features/reports/templates";
 import type { InspectionRunSummary } from "@/types/inspection";
+
+export interface ReportProgressDeltaSummary {
+  baselineAuditId: string;
+  baselineScore: number | null;
+  overallDelta: number | null;
+  resolvedCount: number;
+  introducedCount: number;
+  resolvedRules?: string[];
+  introducedRules?: string[];
+}
 
 export interface InspectionPdfInput {
   audit: AuditRecord;
@@ -14,6 +39,11 @@ export interface InspectionPdfInput {
   executiveSummary?: GroundedExecutiveSummaryPayload | null;
   includeAiSummary?: boolean;
   generatedAtIso?: string;
+  branding?: AgencyBrandProfile | null;
+  template?: ReportTemplateId;
+  sections?: ReportSectionId[];
+  logoPngBytes?: Uint8Array | null;
+  comparisonSummary?: ReportProgressDeltaSummary | null;
 }
 
 const PAGE_WIDTH = 595.28; // A4 pt
@@ -23,11 +53,17 @@ const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
 const TOP_Y = PAGE_HEIGHT - 56;
 const BOTTOM_Y = 52;
 
-// Strictly black & white / archival grayscale ink so laser printers stay crisp.
 const INK = rgb(0.08, 0.08, 0.08);
 const MUTED = rgb(0.38, 0.38, 0.38);
 const RULE = rgb(0.72, 0.72, 0.72);
 const HEADER_FILL = rgb(0.94, 0.94, 0.94);
+
+function hexToPdfColor(hex?: string | null) {
+  if (!hex) return INK;
+  const parsed = parseHexRgb(hex);
+  if (!parsed) return INK;
+  return rgb(parsed.r / 255, parsed.g / 255, parsed.b / 255);
+}
 
 const SEVERITY_WEIGHT: Record<string, number> = {
   critical: 4,
@@ -114,37 +150,52 @@ class LedgerPdfCursor {
   page!: PDFPage;
   y = TOP_Y;
   targetHost: string;
+  headerPrefix: string;
+  footerPrefix: string;
+  accentColor: ReturnType<typeof rgb>;
 
   constructor(
     doc: PDFDocument,
     fontRegular: PDFFont,
     fontBold: PDFFont,
     fontMono: PDFFont,
-    targetHost: string
+    targetHost: string,
+    opts?: {
+      headerPrefix?: string;
+      footerPrefix?: string;
+      accentColor?: ReturnType<typeof rgb>;
+    }
   ) {
     this.doc = doc;
     this.fontRegular = fontRegular;
     this.fontBold = fontBold;
     this.fontMono = fontMono;
     this.targetHost = targetHost;
+    this.headerPrefix = opts?.headerPrefix ?? "WEBINSPECT AI // INSPECTION LEDGER";
+    this.footerPrefix = opts?.footerPrefix ?? "Archival B&W Ledger Export";
+    this.accentColor = opts?.accentColor ?? INK;
     this.newPage();
   }
 
   newPage(sectionBanner?: string) {
     this.page = this.doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     this.pages.push(this.page);
+    this.page.drawRectangle({
+      x: 0,
+      y: PAGE_HEIGHT - 4,
+      width: PAGE_WIDTH,
+      height: 4,
+      color: this.accentColor,
+    });
     this.y = PAGE_HEIGHT - 38;
 
-    this.page.drawText(
-      sanitizePdfText(`WEBINSPECT AI // INSPECTION LEDGER - ${this.targetHost}`),
-      {
-        x: MARGIN_X,
-        y: this.y,
-        size: 7.5,
-        font: this.fontMono,
-        color: MUTED,
-      }
-    );
+    this.page.drawText(sanitizePdfText(`${this.headerPrefix} - ${this.targetHost}`), {
+      x: MARGIN_X,
+      y: this.y,
+      size: 7.5,
+      font: this.fontMono,
+      color: MUTED,
+    });
     if (sectionBanner) {
       const label = sanitizePdfText(sectionBanner);
       const w = this.fontMono.widthOfTextAtSize(label, 7.5);
@@ -272,7 +323,7 @@ class LedgerPdfCursor {
         thickness: 0.6,
         color: RULE,
       });
-      p.drawText(sanitizePdfText(`Archival B&W Ledger Export - ${generatedLabel}`), {
+      p.drawText(sanitizePdfText(`${this.footerPrefix} - ${generatedLabel}`), {
         x: MARGIN_X,
         y: 22,
         size: 7.5,
@@ -308,149 +359,247 @@ export async function generateInspectionPdfBytes(
     // Fallback to raw target URL string
   }
 
-  doc.setTitle(`WebInspect AI Report - ${sanitizePdfText(hostLabel)}`);
+  const branding = input.branding ?? null;
+  const isBrandedMode = Boolean(branding || input.template || input.sections);
+  const template = normalizeReportTemplate(input.template ?? branding?.defaultTemplate);
+  const activeSections = isBrandedMode
+    ? normalizeReportSections(input.sections ?? branding?.sectionOrder, template)
+    : null;
+
+  const agencyLabel = branding?.agencyName?.trim() || "WebInspect AI";
+  const accentColor = branding ? hexToPdfColor(branding.accentHex) : INK;
+
+  doc.setTitle(
+    `${sanitizePdfText(agencyLabel)} Report - ${sanitizePdfText(hostLabel)}`
+  );
   doc.setSubject("Website Audit, Scoring Breakdown, Fix First Plan & Evidence");
-  doc.setCreator("WebInspect AI");
+  doc.setCreator(sanitizePdfText(agencyLabel));
+
+  let embeddedLogo: PDFImage | null = null;
+  if (input.logoPngBytes && input.logoPngBytes.length > 0) {
+    try {
+      embeddedLogo = await doc.embedPng(input.logoPngBytes);
+    } catch {
+      embeddedLogo = null;
+    }
+  }
 
   const generatedIso = input.generatedAtIso ?? new Date().toISOString();
-  const cur = new LedgerPdfCursor(doc, fontRegular, fontBold, fontMono, hostLabel);
+  const cur = new LedgerPdfCursor(doc, fontRegular, fontBold, fontMono, hostLabel, {
+    headerPrefix: branding
+      ? `${branding.agencyName.toUpperCase()} // BRANDED DOSSIER`
+      : undefined,
+    footerPrefix: branding ? branding.footerText.slice(0, 72) : undefined,
+    accentColor,
+  });
 
   // =========================================================================
   // PAGE 1: COVER SHEET & EXECUTIVE SUMMARY
   // =========================================================================
-  cur.y -= 10;
-  cur.page.drawText("INSPECTION LEDGER // AUDIT DOSSIER", {
-    x: MARGIN_X,
-    y: cur.y,
-    size: 9,
-    font: fontMono,
-    color: MUTED,
-  });
-  cur.y -= 24;
+  if (!activeSections || activeSections.includes("cover")) {
+    cur.y -= 10;
+    if (embeddedLogo) {
+      const scaled = embeddedLogo.scaleToFit(96, 28);
+      cur.page.drawImage(embeddedLogo, {
+        x: MARGIN_X,
+        y: cur.y - scaled.height + 8,
+        width: scaled.width,
+        height: scaled.height,
+      });
+      cur.y -= scaled.height + 6;
+    }
 
-  const titleLines = wrapLines(runSummary.targetUrl, fontBold, 20, CONTENT_WIDTH);
-  for (const tl of titleLines) {
-    cur.page.drawText(tl, {
+    const coverKicker = branding
+      ? `${branding.agencyName.toUpperCase()} // ${TEMPLATE_METADATA[template].label.toUpperCase()} (${branding.accentHex} AA ${branding.contrastOnPaper}:1)`
+      : "INSPECTION LEDGER // AUDIT DOSSIER";
+    cur.page.drawText(sanitizePdfText(coverKicker), {
       x: MARGIN_X,
       y: cur.y,
-      size: 20,
+      size: 8.5,
+      font: fontMono,
+      color: branding ? accentColor : MUTED,
+    });
+    cur.y -= 18;
+
+    if (branding?.coverHeadline) {
+      cur.page.drawText(sanitizePdfText(branding.coverHeadline), {
+        x: MARGIN_X,
+        y: cur.y,
+        size: 13,
+        font: fontBold,
+        color: INK,
+      });
+      cur.y -= 20;
+    }
+
+    const titleLines = wrapLines(runSummary.targetUrl, fontBold, 20, CONTENT_WIDTH);
+    for (const tl of titleLines) {
+      cur.page.drawText(tl, {
+        x: MARGIN_X,
+        y: cur.y,
+        size: 20,
+        font: fontBold,
+        color: INK,
+      });
+      cur.y -= 24;
+    }
+
+    cur.y -= 6;
+    const scoreBoxHeight = 68;
+    cur.page.drawRectangle({
+      x: MARGIN_X,
+      y: cur.y - scoreBoxHeight,
+      width: CONTENT_WIDTH,
+      height: scoreBoxHeight,
+      color: HEADER_FILL,
+      borderColor: accentColor,
+      borderWidth: branding ? 1.5 : 1,
+    });
+
+    const scoreStr =
+      runSummary.overallScore !== null
+        ? `${runSummary.overallScore} / 100`
+        : "UNMEASURED";
+    cur.page.drawText("OVERALL SITE CORE SCORE", {
+      x: MARGIN_X + 14,
+      y: cur.y - 20,
+      size: 8,
+      font: fontMono,
+      color: MUTED,
+    });
+    cur.page.drawText(scoreStr, {
+      x: MARGIN_X + 14,
+      y: cur.y - 46,
+      size: 22,
       font: fontBold,
       color: INK,
     });
-    cur.y -= 24;
+
+    const openFindingsCount = runSummary.findings.filter(
+      (f) => f.status !== "fixed" && f.status !== "ignored"
+    ).length;
+    cur.page.drawText(`Pages Crawled: ${audit.pages_crawled} / ${audit.max_pages}`, {
+      x: MARGIN_X + 250,
+      y: cur.y - 22,
+      size: 9.5,
+      font: fontMono,
+      color: INK,
+    });
+    cur.page.drawText(`Open Findings: ${openFindingsCount}`, {
+      x: MARGIN_X + 250,
+      y: cur.y - 38,
+      size: 9.5,
+      font: fontMono,
+      color: INK,
+    });
+    cur.page.drawText(
+      sanitizePdfText(
+        `Status: ${audit.status.toUpperCase()} (${audit.scoring_version})`
+      ),
+      {
+        x: MARGIN_X + 250,
+        y: cur.y - 54,
+        size: 9,
+        font: fontMono,
+        color: MUTED,
+      }
+    );
+    cur.y -= scoreBoxHeight + 18;
+
+    cur.drawKeyValueRow("Audit ID", audit.id, "COVER");
+    cur.drawKeyValueRow("Template", TEMPLATE_METADATA[template].label, "COVER");
+    cur.drawKeyValueRow("Scoring Version", audit.scoring_version, "COVER");
+    cur.drawKeyValueRow("Lighthouse Engine", audit.lighthouse_version, "COVER");
+    cur.drawKeyValueRow("Crawl Depth Limit", String(audit.max_depth), "COVER");
+    cur.drawKeyValueRow("Completed At", audit.completed_at ?? generatedIso, "COVER");
+    if (branding?.customDomain && branding.domainVerifiedAt) {
+      cur.drawKeyValueRow("Portal Domain", branding.customDomain, "COVER");
+    }
+    if (audit.site_blocker_reason) {
+      cur.drawKeyValueRow("Site Blocker Cap", audit.site_blocker_reason, "COVER");
+    }
+    cur.y -= 10;
   }
-
-  cur.y -= 6;
-  // Monochrome Score Box
-  const scoreBoxHeight = 68;
-  cur.page.drawRectangle({
-    x: MARGIN_X,
-    y: cur.y - scoreBoxHeight,
-    width: CONTENT_WIDTH,
-    height: scoreBoxHeight,
-    color: HEADER_FILL,
-    borderColor: INK,
-    borderWidth: 1,
-  });
-
-  const scoreStr =
-    runSummary.overallScore !== null
-      ? `${runSummary.overallScore} / 100`
-      : "UNMEASURED";
-  cur.page.drawText("OVERALL SITE CORE SCORE", {
-    x: MARGIN_X + 14,
-    y: cur.y - 20,
-    size: 8,
-    font: fontMono,
-    color: MUTED,
-  });
-  cur.page.drawText(scoreStr, {
-    x: MARGIN_X + 14,
-    y: cur.y - 46,
-    size: 22,
-    font: fontBold,
-    color: INK,
-  });
 
   const openFindingsCount = runSummary.findings.filter(
     (f) => f.status !== "fixed" && f.status !== "ignored"
   ).length;
-  cur.page.drawText(`Pages Crawled: ${audit.pages_crawled} / ${audit.max_pages}`, {
-    x: MARGIN_X + 250,
-    y: cur.y - 22,
-    size: 9.5,
-    font: fontMono,
-    color: INK,
-  });
-  cur.page.drawText(`Open Findings: ${openFindingsCount}`, {
-    x: MARGIN_X + 250,
-    y: cur.y - 38,
-    size: 9.5,
-    font: fontMono,
-    color: INK,
-  });
-  cur.page.drawText(
-    sanitizePdfText(`Status: ${audit.status.toUpperCase()} (${audit.scoring_version})`),
-    {
-      x: MARGIN_X + 250,
-      y: cur.y - 54,
-      size: 9,
-      font: fontMono,
-      color: MUTED,
-    }
-  );
-  cur.y -= scoreBoxHeight + 18;
 
-  cur.drawKeyValueRow("Audit ID", audit.id, "COVER");
-  cur.drawKeyValueRow("Scoring Version", audit.scoring_version, "COVER");
-  cur.drawKeyValueRow("Lighthouse Engine", audit.lighthouse_version, "COVER");
-  cur.drawKeyValueRow("Crawl Depth Limit", String(audit.max_depth), "COVER");
-  cur.drawKeyValueRow("Completed At", audit.completed_at ?? generatedIso, "COVER");
-  if (audit.site_blocker_reason) {
-    cur.drawKeyValueRow("Site Blocker Cap", audit.site_blocker_reason, "COVER");
-  }
-
-  cur.y -= 10;
-  if (input.includeAiSummary !== false && input.executiveSummary) {
-    cur.drawSectionTitle("GROUNDED SYNTHESIS", "Executive Summary (AI explanation)");
-    cur.drawParagraph("Strengths confirmed by stored scores:", {
-      font: fontBold,
-      size: 9.5,
-      sectionBanner: "COVER",
-    });
-    for (const s of input.executiveSummary.strengths) {
-      cur.drawParagraph(`* ${s.point} [${s.evidenceRef}]`, {
-        size: 9,
-        indent: 8,
-        sectionBanner: "COVER",
-      });
-    }
-    if (input.executiveSummary.topRisks.length > 0) {
-      cur.y -= 4;
-      cur.drawParagraph("Top measured risks:", {
+  if (!activeSections || activeSections.includes("executive_summary")) {
+    if (input.includeAiSummary !== false && input.executiveSummary) {
+      cur.drawSectionTitle("GROUNDED SYNTHESIS", "Executive Summary (AI explanation)");
+      cur.drawParagraph("Strengths confirmed by stored scores:", {
         font: fontBold,
         size: 9.5,
         sectionBanner: "COVER",
       });
-      for (const r of input.executiveSummary.topRisks) {
-        cur.drawParagraph(`* ${r.risk} [${r.evidenceRef}]`, {
+      for (const s of input.executiveSummary.strengths) {
+        cur.drawParagraph(`* ${s.point} [${s.evidenceRef}]`, {
           size: 9,
           indent: 8,
           sectionBanner: "COVER",
         });
       }
+      if (input.executiveSummary.topRisks.length > 0) {
+        cur.y -= 4;
+        cur.drawParagraph("Top measured risks:", {
+          font: fontBold,
+          size: 9.5,
+          sectionBanner: "COVER",
+        });
+        for (const r of input.executiveSummary.topRisks) {
+          cur.drawParagraph(`* ${r.risk} [${r.evidenceRef}]`, {
+            size: 9,
+            indent: 8,
+            sectionBanner: "COVER",
+          });
+        }
+      }
+      cur.y -= 4;
+      cur.drawParagraph(`Scope & uncertainty: ${input.executiveSummary.uncertainty}`, {
+        size: 8.5,
+        color: MUTED,
+        sectionBanner: "COVER",
+      });
+    } else {
+      cur.drawSectionTitle("MEASURED SUMMARY", "Audit Snapshot");
+      cur.drawParagraph(
+        `Inspected ${audit.pages_crawled} page(s) on ${runSummary.targetUrl}. Recorded ${openFindingsCount} open finding(s) across automated SEO, Accessibility, Images, Links, Content, and Security Hygiene analyzers.`,
+        { size: 9.5, sectionBanner: "COVER" }
+      );
     }
-    cur.y -= 4;
-    cur.drawParagraph(`Scope & uncertainty: ${input.executiveSummary.uncertainty}`, {
-      size: 8.5,
-      color: MUTED,
-      sectionBanner: "COVER",
-    });
-  } else {
-    cur.drawSectionTitle("MEASURED SUMMARY", "Audit Snapshot");
-    cur.drawParagraph(
-      `Inspected ${audit.pages_crawled} page(s) on ${runSummary.targetUrl}. Recorded ${openFindingsCount} open finding(s) across automated SEO, Accessibility, Images, Links, Content, and Security Hygiene analyzers.`,
-      { size: 9.5, sectionBanner: "COVER" }
+  }
+
+  if (
+    activeSections &&
+    (activeSections.includes("progress_delta") || template === "progress") &&
+    input.comparisonSummary
+  ) {
+    cur.y -= 8;
+    cur.drawSectionTitle("RETAINER PROGRESS", "Baseline vs Current Audit Comparison");
+    const deltaSign =
+      input.comparisonSummary.overallDelta !== null &&
+      input.comparisonSummary.overallDelta > 0
+        ? "+"
+        : "";
+    cur.drawKeyValueRow(
+      "Baseline Score",
+      input.comparisonSummary.baselineScore !== null
+        ? `${input.comparisonSummary.baselineScore} / 100 (${input.comparisonSummary.baselineAuditId.slice(0, 8)})`
+        : "Not measured",
+      "PROGRESS"
+    );
+    cur.drawKeyValueRow(
+      "Overall Score Change",
+      input.comparisonSummary.overallDelta !== null
+        ? `${deltaSign}${input.comparisonSummary.overallDelta} pts`
+        : "Unmeasured baseline delta",
+      "PROGRESS"
+    );
+    cur.drawKeyValueRow(
+      "Resolved / New Issues",
+      `${input.comparisonSummary.resolvedCount} resolved | ${input.comparisonSummary.introducedCount} introduced`,
+      "PROGRESS"
     );
   }
 
@@ -776,6 +925,12 @@ export async function generateInspectionPdfBytes(
     '5. Grounded AI & Security Hygiene: Passive HTTP security header checks are informational only (not scored, no active probing). Any AI explanation or fix draft is marked "draft - review" and must be verified by an engineer before deployment.',
     { size: 9, sectionBanner: "LIMITATIONS" }
   );
+  if (branding?.customMethodNote) {
+    cur.drawParagraph(`6. Agency Method Disclosure: ${branding.customMethodNote}`, {
+      size: 9,
+      sectionBanner: "LIMITATIONS",
+    });
+  }
 
   cur.finalizeFooters(generatedIso);
   return doc.save();

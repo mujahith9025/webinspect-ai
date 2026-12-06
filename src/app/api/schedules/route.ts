@@ -26,6 +26,8 @@ const CreateScheduleSchema = z.object({
   dayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
   missedRunPolicy: z.enum(["coalesce_latest", "skip"]).default("coalesce_latest"),
   digestEnabled: z.boolean().default(true),
+  includeBrandedReport: z.boolean().default(false),
+  reportTemplate: z.enum(["executive", "developer", "progress"]).default("executive"),
 });
 
 export async function GET() {
@@ -213,6 +215,8 @@ export async function POST(request: NextRequest) {
     day_of_month: dayOfMonth,
     missed_run_policy: parsed.data.missedRunPolicy,
     digest_enabled: parsed.data.digestEnabled,
+    include_branded_report: parsed.data.includeBrandedReport,
+    report_template: parsed.data.reportTemplate,
     is_active: true,
     next_run_at: nextRun.scheduledAt.toISOString(),
     consecutive_failures: 0,

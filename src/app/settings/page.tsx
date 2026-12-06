@@ -1,12 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { MlConsentAndDataGatePanel } from "@/components/MlConsentAndDataGatePanel";
 import { SettingsClient } from "@/components/SettingsClient";
 import { SystemReadinessTable } from "@/components/SystemReadinessTable";
 import { LedgerShell } from "@/components/ledger/LedgerShell";
 import { LoadingState } from "@/components/ledger/LedgerPrimitives";
 import { getAuthenticatedUser } from "@/features/auth/session";
+import { getMlReadinessOverview } from "@/features/ml/collection";
+import {
+  ML_FEATURE_THRESHOLDS,
+  type MlDataReadinessSnapshot,
+  type MlModelKey,
+} from "@/features/ml/constants";
 import { isGitHubIssuesEnabled } from "@/flags";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = {
   title: "Settings | WebInspect AI",
@@ -24,6 +32,78 @@ async function SettingsAccountSection() {
       signedInEmail={user?.email ?? null}
       githubIssuesEnabled={githubIssuesEnabled}
     />
+  );
+}
+
+async function MlDataGateSection() {
+  const user = await getAuthenticatedUser();
+  const admin = createSupabaseAdminClient();
+  let overview: MlDataReadinessSnapshot;
+
+  if (admin) {
+    overview = await getMlReadinessOverview(admin, user?.id ?? null);
+  } else {
+    const keys = Object.keys(ML_FEATURE_THRESHOLDS) as MlModelKey[];
+    overview = {
+      flagEnabled: false,
+      dataGatePassed: false,
+      datasetVersion: "ds-v1.0.0",
+      schemaHash: "e3b0c44298fc1c149afbf4c8996fb924",
+      consent: {
+        optedIn: false,
+        consentVersion: "ml-consent-v1",
+        consentedAt: null,
+        optedOutAt: null,
+        purgedAt: null,
+        userSampleCount: 0,
+      },
+      biasReport: {
+        optedInUsersCount: 0,
+        realHostsCount: 0,
+        excludedSyntheticSamplesCount: 0,
+        cwvMeasuredAuditSamplesCount: 0,
+        cwvCoverageRatio: 0,
+        feedbackPositiveCount: 0,
+        feedbackNegativeCount: 0,
+      },
+      features: keys.map((k) => ({
+        modelKey: k,
+        label: ML_FEATURE_THRESHOLDS[k].label,
+        sampleKind: ML_FEATURE_THRESHOLDS[k].sampleKind,
+        currentRealHosts: 0,
+        minRealHosts: ML_FEATURE_THRESHOLDS[k].minRealHosts,
+        currentSamples: 0,
+        minSamples: ML_FEATURE_THRESHOLDS[k].minSamples,
+        currentCwvMeasuredSamples: 0,
+        excludedSyntheticSamples: 0,
+        gateMet: false,
+        percentComplete: 0,
+        baselineName: ML_FEATURE_THRESHOLDS[k].baselineName,
+        agreedMetricName: ML_FEATURE_THRESHOLDS[k].agreedMetricName,
+      })),
+      models: keys.map((k) => ({
+        modelKey: k,
+        activeVersion: null,
+        previousVersion: null,
+        status: "not_released",
+        killSwitchEngaged: true,
+        minHostsRequired: ML_FEATURE_THRESHOLDS[k].minRealHosts,
+        minSamplesRequired: ML_FEATURE_THRESHOLDS[k].minSamples,
+        baselineName: ML_FEATURE_THRESHOLDS[k].baselineName,
+        agreedMetricName: ML_FEATURE_THRESHOLDS[k].agreedMetricName,
+        baselineScore: null,
+        candidateScore: null,
+        beatsBaseline: false,
+        driftStatus: "not_measured",
+        driftPsi: null,
+        releaseBlockReason: "Data Gate unmet.",
+        updatedAt: "",
+      })),
+    };
+  }
+
+  return (
+    <MlConsentAndDataGatePanel initialOverview={overview} signedIn={Boolean(user)} />
   );
 }
 
@@ -55,6 +135,10 @@ export default function SettingsPage() {
 
         <Suspense fallback={<LoadingState label="LOADING ACCOUNT SETTINGS" rows={2} />}>
           <SettingsAccountSection />
+        </Suspense>
+
+        <Suspense fallback={<LoadingState label="LOADING ML DATA GATE" rows={3} />}>
+          <MlDataGateSection />
         </Suspense>
 
         <Suspense

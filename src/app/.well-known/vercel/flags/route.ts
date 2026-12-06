@@ -5,6 +5,7 @@ import {
   askYourAuditEnabledFlag,
   brandedReportingEnabledFlag,
   githubIssuesEnabledFlag,
+  mlPredictionsEnabledFlag,
   scheduledAuditsEnabledFlag,
   siteStructureMapEnabledFlag,
   teamsPortfoliosEnabledFlag,
@@ -19,5 +20,6 @@ export const GET = createFlagsDiscoveryEndpoint(async () => {
     askYourAuditEnabledFlag,
     teamsPortfoliosEnabledFlag,
     brandedReportingEnabledFlag,
+    mlPredictionsEnabledFlag,
   });
 });

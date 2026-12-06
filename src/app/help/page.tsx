@@ -183,16 +183,34 @@ export default function HelpPage() {
             8. Branded Reporting Studio &amp; Client Portal (/reports, /r/[token])
           </h2>
           <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-            Configure your agency logo (`.svg`/`.png`), WCAG AA contrast-checked accent
-            colour, optional verified custom domain, and section builder across{" "}
-            <code>executive</code>, <code>developer</code>, and <code>progress</code>{" "}
-            templates on{" "}
+            Configure your agency logo (<code>.svg</code>/<code>.png</code>), WCAG AA
+            contrast-checked accent colour, optional verified custom domain, and section
+            builder across <code>executive</code>, <code>developer</code>, and{" "}
+            <code>progress</code> templates on{" "}
             <Link href="/reports" className="underline text-[var(--ink)]">
               Reports (/reports)
             </Link>
             . Method &amp; Limitations stay locked in every PDF and read-only Client
             Portal link, scheduled deliveries await explicit approval before sending,
             and all client routes enforce <code>private, no-store</code> isolation.
+          </p>
+        </section>
+
+        <section className="space-y-3 border-b pb-6">
+          <h2 className="text-lg font-semibold">
+            9. Optional ML Data Gate &amp; Honest &ldquo;Not Enough Data&rdquo; Status
+            (/settings)
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Predictive models (score anomaly detection, similar-page clustering, and
+            feedback-tuned fix priority) stay disabled and unreleased until consented,
+            de-identified data clears minimum sample/host gates and beats held-out
+            baselines. Opt in or opt out with instant data purge on{" "}
+            <Link href="/settings#ml-data-gate" className="underline text-[var(--ink)]">
+              Settings (/settings#ml-data-gate)
+            </Link>
+            . Any unreleased ML band uses dashed lines and hatched fills and never
+            modifies deterministic findings or Site Core health scores.
           </p>
         </section>
 

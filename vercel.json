@@ -18,6 +18,14 @@
           "topic": "alert-deliveries"
         }
       ]
+    },
+    "src/app/api/queues/ml-collection/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "ml-dataset-collection"
+        }
+      ]
     }
   },
   "schedules": {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MlPredictionPlaceholder } from "@/components/MlPredictionPlaceholder";
 import { LedgerTable, type LedgerColumn } from "@/components/ledger/LedgerDataDisplay";
 import { SampleBanner } from "@/components/ledger/LedgerPrimitives";
 import { LEDGER_STATE_COPY } from "@/lib/microcopy";
@@ -310,6 +311,15 @@ export function HistoryTrendClient({
           </div>
         )}
       </section>
+
+      <MlPredictionPlaceholder
+        modelKey="anomaly_detector"
+        baselineNote={
+          measured.length < 10
+            ? `Site has ${measured.length}/10 measured runs required even for rolling-median baseline z-scores.`
+            : "Rolling Median + MAD robust Z-score baseline available; ML model unreleased."
+        }
+      />
 
       <LedgerTable
         caption="Historical inspection runs and version annotations"

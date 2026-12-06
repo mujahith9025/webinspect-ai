@@ -9,6 +9,7 @@ export const AI_READINESS_FLAG_KEY = "ai-readiness-enabled" as const;
 export const ASK_YOUR_AUDIT_FLAG_KEY = "ask-your-audit-enabled" as const;
 export const TEAMS_PORTFOLIOS_FLAG_KEY = "teams-portfolios-enabled" as const;
 export const BRANDED_REPORTING_FLAG_KEY = "branded-reporting-enabled" as const;
+export const ML_PREDICTIONS_FLAG_KEY = "ml-predictions-enabled" as const;
 
 export type V2RolloutStage = "off" | "owner" | "test_users" | "everyone";
 
@@ -96,11 +97,13 @@ export function evaluateStageRolloutOverride(
   return null;
 }
 
-function buildFallbackDecider(envVarName: string) {
+function buildFallbackDecider(envVarName: string, defaultResult = true) {
   return ({ entities }: { entities?: WebInspectEntities }) => {
     const override = process.env[envVarName]?.trim().toLowerCase();
     if (override === "false" || override === "0") return false;
     if (override === "true" || override === "1") return true;
+
+    if (!defaultResult) return false;
 
     const stageMatch = evaluateStageRolloutOverride(entities);
     if (stageMatch !== null) return stageMatch;
@@ -235,6 +238,25 @@ export const brandedReportingEnabledFlag = flag<boolean, WebInspectEntities>({
     : { decide: buildFallbackDecider("BRANDED_REPORTING_ENABLED") }),
 });
 
+/**
+ * Master kill switch for Phase 18 ML predictions.
+ * Locked OFF until Data Gate minimums & held-out baseline comparisons pass.
+ */
+export const mlPredictionsEnabledFlag = flag<boolean, WebInspectEntities>({
+  key: ML_PREDICTIONS_FLAG_KEY,
+  description:
+    "Controls Phase 18 ML predictions (anomaly detection, content clustering, feedback priority tuning). Locked OFF until Data Gate minimums & baseline checks pass.",
+  defaultValue: false,
+  options: [
+    { label: "Enabled", value: true },
+    { label: "Disabled", value: false },
+  ],
+  identify: identifyWebInspectUser,
+  ...(hasVercelFlagAuth
+    ? { adapter: vercelAdapter<boolean, WebInspectEntities>() }
+    : { decide: buildFallbackDecider("ML_PREDICTIONS_ENABLED", false) }),
+});
+
 async function evaluateTargetedFlag(
   flagDef: typeof scheduledAuditsEnabledFlag,
   envVarName: string,
@@ -348,6 +370,33 @@ export async function isBrandedReportingEnabled(
     "BRANDED_REPORTING_ENABLED",
     context
   );
+}
+
+export async function isMlPredictionsEnabled(
+  context?: FlagEvaluationContext
+): Promise<boolean> {
+  const envOverride = process.env.ML_PREDICTIONS_ENABLED?.trim().toLowerCase();
+  if (envOverride === "false" || envOverride === "0") return false;
+  if (envOverride === "true" || envOverride === "1") return true;
+
+  try {
+    if (context?.userId || context?.email) {
+      return Boolean(
+        await mlPredictionsEnabledFlag.run({
+          identify: {
+            user: {
+              id: context.userId || context.email || "",
+              name: context.email ?? context.userId ?? undefined,
+              email: context.email?.trim().toLowerCase() || undefined,
+            },
+          },
+        })
+      );
+    }
+    return Boolean(await mlPredictionsEnabledFlag());
+  } catch {
+    return false;
+  }
 }
 
 export interface V2FlagStates {

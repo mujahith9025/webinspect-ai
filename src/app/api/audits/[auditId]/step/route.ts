@@ -11,6 +11,7 @@ import {
 import { runCrawlStep } from "@/features/crawler/runner";
 import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quota";
 import { dispatchAlertEventNotifications } from "@/features/notifications/deliver";
+import { dispatchMlCollectionJob } from "@/features/ml/collection";
 import { recordScheduleExecutionOutcome } from "@/features/schedules/dispatcher";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
 import {
@@ -167,6 +168,13 @@ export async function POST(
           await dispatchAlertEventNotifications({
             admin,
             alertEventIds: alertOutcome.insertedAlertIds,
+          });
+        }
+        if (result.status === "done" || result.status === "partial") {
+          await dispatchMlCollectionJob(admin, {
+            kind: "audit_completed",
+            auditId,
+            userId: metaAudit.user_id,
           });
         }
       }

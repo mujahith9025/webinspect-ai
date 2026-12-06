@@ -74,6 +74,7 @@ export async function GET(request: NextRequest) {
     auditId: auth.audit.id,
     userId: identity.userId,
     guestTokenHash: identity.guestTokenHash,
+    orgId: auth.audit.org_id ?? null,
   });
 
   return NextResponse.json({ ok: true, enquiries }, { status: 200 });

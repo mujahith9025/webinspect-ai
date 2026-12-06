@@ -263,6 +263,7 @@ export async function insertAuditEnquiry(params: {
   client: SupabaseClient;
   userId: string | null;
   guestTokenHash: string | null;
+  orgId?: string | null;
   result: AskEnquiryResult;
   sourceChannel: AskSourceChannel;
   isSaved?: boolean;
@@ -272,6 +273,7 @@ export async function insertAuditEnquiry(params: {
     .insert({
       audit_id: params.result.auditId,
       compare_audit_id: params.result.compareAuditId,
+      org_id: params.orgId ?? null,
       user_id: params.userId,
       guest_token_hash: params.userId ? null : params.guestTokenHash,
       question: params.result.question,
@@ -302,6 +304,7 @@ export async function listAuditEnquiries(params: {
   auditId: string;
   userId: string | null;
   guestTokenHash: string | null;
+  orgId?: string | null;
   limit?: number;
 }): Promise<PersistedAuditEnquiryRow[]> {
   let query = params.client
@@ -311,7 +314,9 @@ export async function listAuditEnquiries(params: {
     .order("created_at", { ascending: false })
     .limit(params.limit ?? 40);
 
-  if (params.userId) {
+  if (params.orgId) {
+    query = query.eq("org_id", params.orgId);
+  } else if (params.userId) {
     query = query.eq("user_id", params.userId);
   } else if (params.guestTokenHash) {
     query = query.eq("guest_token_hash", params.guestTokenHash);

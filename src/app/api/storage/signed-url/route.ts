@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { hasOrgPermission } from "@/features/orgs/schemas";
+import { canUserAccessFolder } from "@/features/orgs/store";
 import {
   SignedUrlRequestSchema,
-  validateUserStoragePath,
+  validateTenantStoragePath,
 } from "@/features/storage/signed-urls";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -62,22 +64,57 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const pathCheck = validateUserStoragePath(user.id, parsed.data.path);
+  const pathCheck = validateTenantStoragePath(user.id, parsed.data.path);
   if (!pathCheck.ok) {
     return NextResponse.json(
       {
         error: "FORBIDDEN_STORAGE_PATH",
         happened: pathCheck.reason,
-        nextAction: "Prefix object paths with your authenticated user ID.",
+        nextAction:
+          "Prefix object paths with your authenticated user ID or accessible org folder.",
       },
       { status: 403 }
     );
   }
 
+  if (pathCheck.parsed.kind === "org") {
+    const access = await canUserAccessFolder(
+      supabase,
+      pathCheck.parsed.orgId,
+      user.id,
+      pathCheck.parsed.folderId
+    );
+    if (!access.allowed) {
+      return NextResponse.json(
+        {
+          error: "FORBIDDEN_STORAGE_PATH",
+          happened: "Organization folder permissions exclude access to this file.",
+          nextAction: "Verify your organization role and client folder assignment.",
+        },
+        { status: 403 }
+      );
+    }
+    if (
+      parsed.data.mode === "upload" &&
+      !hasOrgPermission(access.role, "editFindings")
+    ) {
+      return NextResponse.json(
+        {
+          error: "FORBIDDEN_STORAGE_UPLOAD",
+          happened: "Client viewers have read-only storage access.",
+          nextAction: "Request an analyst, admin, or owner role to upload files.",
+        },
+        { status: 403 }
+      );
+    }
+  }
+
+  const normalizedPath = pathCheck.parsed.normalizedPath;
+
   if (parsed.data.mode === "upload") {
     const { data, error } = await supabase.storage
       .from(parsed.data.bucket)
-      .createSignedUploadUrl(pathCheck.normalizedPath);
+      .createSignedUploadUrl(normalizedPath);
 
     if (error || !data) {
       return NextResponse.json(
@@ -100,7 +137,7 @@ export async function POST(request: NextRequest) {
 
   const { data, error } = await supabase.storage
     .from(parsed.data.bucket)
-    .createSignedUrl(pathCheck.normalizedPath, parsed.data.expiresInSeconds);
+    .createSignedUrl(normalizedPath, parsed.data.expiresInSeconds);
 
   if (error || !data) {
     return NextResponse.json(
@@ -115,7 +152,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     signedUrl: data.signedUrl,
-    path: pathCheck.normalizedPath,
+    path: normalizedPath,
     expiresInSeconds: parsed.data.expiresInSeconds,
   });
 }

@@ -6,6 +6,7 @@ import {
   githubIssuesEnabledFlag,
   scheduledAuditsEnabledFlag,
   siteStructureMapEnabledFlag,
+  teamsPortfoliosEnabledFlag,
 } from "../../../../flags";
 
 export const GET = createFlagsDiscoveryEndpoint(async () => {
@@ -15,5 +16,6 @@ export const GET = createFlagsDiscoveryEndpoint(async () => {
     siteStructureMapEnabledFlag,
     aiReadinessEnabledFlag,
     askYourAuditEnabledFlag,
+    teamsPortfoliosEnabledFlag,
   });
 });

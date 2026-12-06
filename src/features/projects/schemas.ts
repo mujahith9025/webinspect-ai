@@ -9,6 +9,9 @@ export const CreateProjectSchema = z.object({
     .max(120, "Project label must be 120 characters or fewer.")
     .optional(),
   url: z.string().trim().min(1, "Enter a public website URL."),
+  orgId: z.string().uuid().optional().nullable(),
+  folderId: z.string().uuid().optional().nullable(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(12).optional(),
 });
 
 export const RenameProjectSchema = z.object({

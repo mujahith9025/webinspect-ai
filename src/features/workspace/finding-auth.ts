@@ -17,6 +17,8 @@ export type AuthorizedFindingResult =
       userId: string | null;
       userEmail: string | null;
       guestTokenHash: string | null;
+      orgId: string | null;
+      orgRole: "owner" | "admin" | "analyst" | "client_viewer" | null;
       admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
     }
   | {
@@ -28,7 +30,8 @@ export type AuthorizedFindingResult =
     };
 
 export async function authorizeFindingAccess(
-  findingId: string
+  findingId: string,
+  options?: { requireWrite?: boolean }
 ): Promise<AuthorizedFindingResult> {
   if (!z.string().uuid().safeParse(findingId).success) {
     return {
@@ -74,12 +77,28 @@ export async function authorizeFindingAccess(
   );
 
   const store = createSupabaseAuditStore(admin);
-  const auth = await authorizeAuditAccess(store, finding.audit_id as string, {
-    userId: user?.id ?? null,
-    guestTokenHash: verifiedGuest?.tokenHash ?? null,
-  });
+  const auth = await authorizeAuditAccess(
+    store,
+    finding.audit_id as string,
+    {
+      userId: user?.id ?? null,
+      guestTokenHash: verifiedGuest?.tokenHash ?? null,
+    },
+    options
+  );
 
   if (!auth.ok) {
+    if (auth.code === "FORBIDDEN") {
+      return {
+        ok: false,
+        status: 403,
+        error: "FORBIDDEN",
+        happened:
+          "Read-only client viewers cannot modify findings, verify fixes, or post edits.",
+        nextAction:
+          "Request an analyst, admin, or owner role to mutate audit findings.",
+      };
+    }
     const notice =
       auth.code === "AUTH_REQUIRED"
         ? LEDGER_ERRORS.AUTH_REQUIRED
@@ -99,6 +118,8 @@ export async function authorizeFindingAccess(
     userId: user?.id ?? null,
     userEmail: user?.email ?? null,
     guestTokenHash: verifiedGuest?.tokenHash ?? null,
+    orgId: auth.audit.org_id ?? null,
+    orgRole: auth.orgRole,
     admin,
   };
 }

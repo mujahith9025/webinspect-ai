@@ -5,6 +5,8 @@ import { LIGHTHOUSE_ENGINE_VERSION, SCORING_VERSION } from "@/analyzers/contract
 import { createInitialCheckpoint } from "@/features/crawler/discovery";
 import { createSupabaseAuditStore } from "@/features/crawler/jobs";
 import { runCrawlStep } from "@/features/crawler/runner";
+import { hasOrgPermission } from "@/features/orgs/schemas";
+import { getOrgQuotaUsage, getUserOrgRole } from "@/features/orgs/store";
 import { normalizeProjectOrigin } from "@/features/projects/schemas";
 import { LEDGER_ERRORS, validatePublicUrlInput } from "@/lib/microcopy";
 import {
@@ -157,12 +159,13 @@ export async function POST(request: NextRequest) {
     name: string;
     origin: string;
     normalized_host: string;
+    org_id?: string | null;
   } | null = null;
 
   if (parsed.data.projectId) {
     const { data: projectRow, error: projErr } = await supabase
       .from("projects")
-      .select("id, name, origin, normalized_host")
+      .select("id, name, origin, normalized_host, org_id")
       .eq("id", parsed.data.projectId)
       .maybeSingle();
 
@@ -186,6 +189,31 @@ export async function POST(request: NextRequest) {
         },
         { status: 404 }
       );
+    }
+
+    if (projectRow.org_id) {
+      const role = await getUserOrgRole(supabase, projectRow.org_id as string, user.id);
+      if (!hasOrgPermission(role, "runAudits")) {
+        return NextResponse.json(
+          {
+            error: "FORBIDDEN",
+            happened: "Client viewers cannot start or re-run organization audits.",
+            nextAction: "Request an analyst, admin, or owner role.",
+          },
+          { status: 403 }
+        );
+      }
+      const usage = await getOrgQuotaUsage(supabase, projectRow.org_id as string);
+      if (usage && usage.monthlyAuditsUsed >= usage.monthlyAuditLimit) {
+        return NextResponse.json(
+          {
+            error: "ORG_QUOTA_EXCEEDED",
+            happened: `Monthly organization audit quota (${usage.monthlyAuditLimit}) reached.`,
+            nextAction: "Adjust organization limits or wait until the next UTC month.",
+          },
+          { status: 429 }
+        );
+      }
     }
 
     existingProject = projectRow;
@@ -250,6 +278,7 @@ export async function POST(request: NextRequest) {
     .from("audits")
     .insert({
       project_id: existingProject.id,
+      org_id: existingProject.org_id ?? null,
       user_id: user.id,
       target_url: targetUrl,
       status: "queued",

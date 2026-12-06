@@ -392,7 +392,7 @@ async function verifyAuditToolAccessUncached(
   const { data: auditRow, error } = await activeClient
     .from("audits")
     .select(
-      "id, user_id, guest_token_hash, target_url, overall_score, scoring_version, site_blocker_reason, created_at"
+      "id, project_id, org_id, user_id, guest_token_hash, target_url, overall_score, scoring_version, site_blocker_reason, created_at"
     )
     .eq("id", targetAuditId)
     .maybeSingle();
@@ -403,6 +403,77 @@ async function verifyAuditToolAccessUncached(
       404,
       "Audit not found or excluded by Row Level Security."
     );
+  }
+
+  const orgId = (auditRow.org_id as string | null) ?? null;
+  if (orgId) {
+    if (!ctx.userId) {
+      throw new AskToolAccessError(
+        "AUTH_REQUIRED",
+        401,
+        "Authenticated organization membership is required to query team audits."
+      );
+    }
+    const { data: mem } = await activeClient
+      .from("organization_members")
+      .select("role")
+      .eq("org_id", orgId)
+      .eq("user_id", ctx.userId)
+      .maybeSingle();
+
+    const orgRole = mem?.role as string | undefined;
+    if (!orgRole) {
+      throw new AskToolAccessError(
+        "NOT_FOUND",
+        404,
+        "Audit not found or excluded by organization Row Level Security."
+      );
+    }
+    if (orgRole === "client_viewer") {
+      const projId = (auditRow.project_id as string | null) ?? null;
+      let folderAllowed = false;
+      if (projId) {
+        const { data: proj } = await activeClient
+          .from("projects")
+          .select("folder_id")
+          .eq("id", projId)
+          .maybeSingle();
+        if (proj?.folder_id) {
+          const { data: cfm } = await activeClient
+            .from("client_folder_members")
+            .select("id")
+            .eq("org_id", orgId)
+            .eq("folder_id", proj.folder_id as string)
+            .eq("user_id", ctx.userId)
+            .maybeSingle();
+          folderAllowed = Boolean(cfm);
+        }
+      }
+      if (!folderAllowed) {
+        throw new AskToolAccessError(
+          "ACCESS_DENIED",
+          403,
+          "Client viewer is not assigned to this client folder."
+        );
+      }
+    }
+
+    return {
+      mode: "db",
+      client: activeClient,
+      ownerColumn: "org_id" as "user_id",
+      ownerValue: orgId,
+      auditMeta: {
+        id: auditRow.id as string,
+        target_url: auditRow.target_url as string,
+        overall_score: (auditRow.overall_score as number | null) ?? null,
+        scoring_version: (auditRow.scoring_version as string | null) ?? null,
+        site_blocker_reason: (auditRow.site_blocker_reason as string | null) ?? null,
+        previous_audit_id: null,
+        previous_overall_score: null,
+        created_at: auditRow.created_at as string,
+      },
+    };
   }
 
   const ownsViaUser = Boolean(ctx.userId) && auditRow.user_id === ctx.userId;

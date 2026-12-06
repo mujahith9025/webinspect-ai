@@ -14,6 +14,8 @@ import {
   createSupabaseAuditStore,
 } from "@/features/crawler/jobs";
 import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quota";
+import { hasOrgPermission } from "@/features/orgs/schemas";
+import { getOrgQuotaUsage } from "@/features/orgs/store";
 import { isAskYourAuditEnabled } from "@/flags";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
 import {
@@ -155,6 +157,31 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  if (auth.audit.org_id) {
+    if (!hasOrgPermission(auth.orgRole, "runAudits")) {
+      return NextResponse.json(
+        {
+          error: "FORBIDDEN",
+          happened:
+            "Client viewers are read-only and cannot trigger new AI audit enquiries.",
+          nextAction: "View saved enquiries or request analyst access.",
+        },
+        { status: 403 }
+      );
+    }
+    const orgUsage = await getOrgQuotaUsage(admin, auth.audit.org_id);
+    if (orgUsage && orgUsage.monthlyAiEnquiriesUsed >= orgUsage.monthlyAiEnquiryLimit) {
+      return NextResponse.json(
+        {
+          error: "ORG_QUOTA_EXCEEDED",
+          happened: `Monthly organization AI enquiry quota (${orgUsage.monthlyAiEnquiryLimit}) reached.`,
+          nextAction: "Increase the organization AI enquiry limit in /team.",
+        },
+        { status: 429 }
+      );
+    }
+  }
+
   const rlsClient = user ? await createSupabaseServerClient() : null;
 
   try {
@@ -187,6 +214,7 @@ export async function POST(request: NextRequest) {
         client: dbWriteClient,
         userId: identity.userId,
         guestTokenHash: identity.guestTokenHash,
+        orgId: auth.audit.org_id ?? null,
         result,
         sourceChannel: "web",
         isSaved: Boolean(parsed.data.save),

@@ -82,6 +82,7 @@ export function mapExtractedPageToCrawlStatus(
 export interface AuditRecord {
   id: string;
   project_id: string | null;
+  org_id?: string | null;
   user_id: string | null;
   target_url: string;
   status: AuditStatus;
@@ -471,6 +472,14 @@ export interface AuditPersistenceStore {
     auditId: string,
     probes: Map<string, ImageProbeResult>
   ): Promise<void>;
+  getOrgAuditAccess?(params: {
+    orgId: string;
+    projectId: string | null;
+    userId: string;
+  }): Promise<{
+    allowed: boolean;
+    role: "owner" | "admin" | "analyst" | "client_viewer" | null;
+  }>;
 }
 
 export function buildEmptyCheckpoint(seedUrl: string): FrontierCheckpoint {
@@ -1569,6 +1578,42 @@ export function createSupabaseAuditStore(
       if (error || !data) return [];
       return data as AuditRecord[];
     },
+
+    async getOrgAuditAccess({ orgId, projectId, userId }) {
+      const { data: mem } = await adminClient
+        .from("organization_members")
+        .select("role")
+        .eq("org_id", orgId)
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      const role =
+        (mem?.role as "owner" | "admin" | "analyst" | "client_viewer" | undefined) ??
+        null;
+      if (!role) return { allowed: false, role: null };
+      if (role !== "client_viewer") return { allowed: true, role };
+      if (!projectId) return { allowed: false, role };
+
+      const { data: project } = await adminClient
+        .from("projects")
+        .select("folder_id")
+        .eq("id", projectId)
+        .eq("org_id", orgId)
+        .maybeSingle();
+
+      const folderId = (project?.folder_id as string | null) ?? null;
+      if (!folderId) return { allowed: false, role };
+
+      const { data: assign } = await adminClient
+        .from("client_folder_members")
+        .select("id")
+        .eq("org_id", orgId)
+        .eq("folder_id", folderId)
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      return { allowed: Boolean(assign), role };
+    },
   };
 }
 
@@ -1578,16 +1623,26 @@ export interface AuditAccessIdentity {
 }
 
 export type AuthorizeAuditAccessResult =
-  | { ok: true; audit: AuditRecord }
-  | { ok: false; status: 401 | 404; code: "AUTH_REQUIRED" | "NOT_FOUND" };
+  | {
+      ok: true;
+      audit: AuditRecord;
+      orgRole: "owner" | "admin" | "analyst" | "client_viewer" | null;
+    }
+  | {
+      ok: false;
+      status: 401 | 403 | 404;
+      code: "AUTH_REQUIRED" | "FORBIDDEN" | "NOT_FOUND";
+    };
 
 /**
- * Verifies that an authenticated user or guest cookie owns the requested audit.
+ * Verifies that an authenticated user (personal owner or authorized org member)
+ * or guest cookie owns or can access the requested audit.
  */
 export async function authorizeAuditAccess(
   store: AuditPersistenceStore,
   auditId: string,
-  identity: AuditAccessIdentity
+  identity: AuditAccessIdentity,
+  options?: { requireWrite?: boolean }
 ): Promise<AuthorizeAuditAccessResult> {
   if (!identity.userId && !identity.guestTokenHash) {
     return { ok: false, status: 401, code: "AUTH_REQUIRED" };
@@ -1596,6 +1651,24 @@ export async function authorizeAuditAccess(
   const audit = await store.getAudit(auditId);
   if (!audit) {
     return { ok: false, status: 404, code: "NOT_FOUND" };
+  }
+
+  if (audit.org_id) {
+    if (!identity.userId || !store.getOrgAuditAccess) {
+      return { ok: false, status: 404, code: "NOT_FOUND" };
+    }
+    const orgAccess = await store.getOrgAuditAccess({
+      orgId: audit.org_id,
+      projectId: audit.project_id,
+      userId: identity.userId,
+    });
+    if (!orgAccess.allowed) {
+      return { ok: false, status: 404, code: "NOT_FOUND" };
+    }
+    if (options?.requireWrite && orgAccess.role === "client_viewer") {
+      return { ok: false, status: 403, code: "FORBIDDEN" };
+    }
+    return { ok: true, audit, orgRole: orgAccess.role };
   }
 
   const isOwner = Boolean(identity.userId) && audit.user_id === identity.userId;
@@ -1607,5 +1680,5 @@ export async function authorizeAuditAccess(
     return { ok: false, status: 404, code: "NOT_FOUND" };
   }
 
-  return { ok: true, audit };
+  return { ok: true, audit, orgRole: null };
 }

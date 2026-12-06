@@ -11,7 +11,7 @@ export async function POST(
   context: { params: Promise<{ findingId: string }> }
 ) {
   const { findingId } = await context.params;
-  const auth = await authorizeFindingAccess(findingId);
+  const auth = await authorizeFindingAccess(findingId, { requireWrite: true });
   if (!auth.ok) {
     return NextResponse.json(
       { error: auth.error, happened: auth.happened, nextAction: auth.nextAction },
@@ -39,6 +39,7 @@ export async function POST(
     .insert({
       finding_id: auth.finding.id,
       audit_id: auth.finding.audit_id,
+      org_id: auth.orgId,
       user_id: auth.userId,
       guest_token_hash: auth.userId ? null : auth.guestTokenHash,
       author_label: authorLabel,

@@ -12,7 +12,7 @@ export async function PATCH(
   context: { params: Promise<{ findingId: string }> }
 ) {
   const { findingId } = await context.params;
-  const auth = await authorizeFindingAccess(findingId);
+  const auth = await authorizeFindingAccess(findingId, { requireWrite: true });
   if (!auth.ok) {
     return NextResponse.json(
       { error: auth.error, happened: auth.happened, nextAction: auth.nextAction },

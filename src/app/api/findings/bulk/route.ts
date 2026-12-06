@@ -62,12 +62,27 @@ export async function POST(request: NextRequest) {
   );
 
   const store = createSupabaseAuditStore(admin);
-  const auth = await authorizeAuditAccess(store, parsed.data.auditId, {
-    userId: user?.id ?? null,
-    guestTokenHash: verifiedGuest?.tokenHash ?? null,
-  });
+  const auth = await authorizeAuditAccess(
+    store,
+    parsed.data.auditId,
+    {
+      userId: user?.id ?? null,
+      guestTokenHash: verifiedGuest?.tokenHash ?? null,
+    },
+    { requireWrite: true }
+  );
 
   if (!auth.ok) {
+    if (auth.code === "FORBIDDEN") {
+      return NextResponse.json(
+        {
+          error: "FORBIDDEN",
+          happened: "Client viewers cannot bulk-modify findings.",
+          nextAction: "Request an analyst, admin, or owner role.",
+        },
+        { status: 403 }
+      );
+    }
     const notice =
       auth.code === "AUTH_REQUIRED"
         ? LEDGER_ERRORS.AUTH_REQUIRED

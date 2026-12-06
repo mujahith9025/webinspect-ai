@@ -27,6 +27,7 @@ export const PROTECTED_API_PREFIXES = [
   "/api/portfolio",
   "/api/tasks",
   "/api/reports/approvals",
+  "/api/ml",
 ] as const;
 
 export const LEDGER_CONTENT_SECURITY_POLICY = [

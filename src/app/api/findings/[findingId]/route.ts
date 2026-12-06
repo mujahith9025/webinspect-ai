@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { dispatchMlCollectionJob } from "@/features/ml/collection";
 import { authorizeFindingAccess } from "@/features/workspace/finding-auth";
 
 const UpdateStatusSchema = z.object({
@@ -65,6 +66,15 @@ export async function PATCH(
       },
       { status: 500 }
     );
+  }
+
+  try {
+    await dispatchMlCollectionJob(auth.admin, {
+      kind: "finding_feedback",
+      findingId: auth.finding.id,
+    });
+  } catch {
+    // Non-fatal ML collection hook
   }
 
   return NextResponse.json({ finding: updated });

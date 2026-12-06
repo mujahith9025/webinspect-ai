@@ -83,8 +83,28 @@ export default function PrivacyPage() {
           </p>
         </section>
 
+        <section className="space-y-2 border-b pb-5">
+          <h2 className="text-lg font-semibold">
+            5. ML Dataset Opt-In, Anonymization &amp; Purge
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+            Optional anonymized dataset contributions are{" "}
+            <strong>opted out by default</strong> (<code>opted_in = false</code>). Only
+            explicitly opted-in accounts contribute structural counts, category scores,
+            and finding resolution labels under immutable dataset versions (
+            <code>ds-v1.0.0</code>). Domain names and subjects are salted with keyed
+            HMAC-SHA256 digests, plaintext URLs, HTML markup, selectors, and emails are
+            stripped, and localhost/private/test domains are excluded from real-world
+            readiness thresholds. Opting out on{" "}
+            <Link href="/settings#ml-data-gate" className="underline text-[var(--ink)]">
+              Settings
+            </Link>{" "}
+            immediately purges all contributed dataset samples linked to your account.
+          </p>
+        </section>
+
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold">5. Account &amp; Data Deletion</h2>
+          <h2 className="text-lg font-semibold">6. Account &amp; Data Deletion</h2>
           <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
             Signed-in users can permanently delete tracked projects or their entire
             account at any time from{" "}

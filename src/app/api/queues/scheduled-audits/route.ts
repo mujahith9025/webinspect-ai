@@ -1,5 +1,6 @@
 import { handleCallback } from "@vercel/queue";
 import { evaluateAndPersistAuditAlerts } from "@/features/alerts/evaluator";
+import { dispatchMlCollectionJob } from "@/features/ml/collection";
 import { dispatchAlertEventNotifications } from "@/features/notifications/deliver";
 import {
   dispatchDueSchedules,
@@ -55,6 +56,12 @@ export const POST = handleCallback(async (message: unknown) => {
       await dispatchAlertEventNotifications({
         admin,
         alertEventIds: alertOutcome.insertedAlertIds,
+      });
+    }
+    if (succeeded) {
+      await dispatchMlCollectionJob(admin, {
+        kind: "audit_completed",
+        auditId: maybeJob.auditId,
       });
     }
     return;

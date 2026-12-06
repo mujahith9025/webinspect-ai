@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GitHubExportWorkOrderModal } from "@/components/GitHubExportWorkOrderModal";
+import { MlPredictionPlaceholder } from "@/components/MlPredictionPlaceholder";
 import { EvidenceBlock, MarginNote } from "@/components/ledger/LedgerDataDisplay";
 import { LedgerDrawer, LedgerToast } from "@/components/ledger/LedgerOverlays";
 import {
@@ -838,6 +839,12 @@ export function IssuesExplorerClient({
       </div>
 
       {/* Bottom Drawer for mobile view */}
+      <MlPredictionPlaceholder
+        modelKey="priority_tuner"
+        compact
+        baselineNote="Deterministic Severity x Effort ranking remains active in the Issue Explorer above."
+      />
+
       <LedgerDrawer
         open={drawerOpen}
         title={active ? `Finding Drawer — ${active.ruleId}` : "Finding Drawer"}

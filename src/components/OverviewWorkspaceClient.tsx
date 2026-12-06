@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { AiMarginExplanation } from "@/components/AiMarginExplanation";
 import { CwvRuledScales } from "@/components/CwvRuledScales";
 import { ExecutiveSummaryPanel } from "@/components/ExecutiveSummaryPanel";
+import { MlPredictionPlaceholder } from "@/components/MlPredictionPlaceholder";
 import { PageField } from "@/components/PageField";
 import { SiteCore } from "@/components/SiteCore";
 import {
@@ -519,6 +520,16 @@ export function OverviewWorkspaceClient({
           <ExecutiveSummaryPanel
             auditId={audit?.id}
             isPersisted={Boolean(audit && !isSample)}
+          />
+
+          <MlPredictionPlaceholder
+            modelKey="content_clusterer"
+            compact
+            baselineNote={
+              run.pages.length < 25
+                ? `${run.pages.length}/25 crawled pages on this site (min 25 required for structural clustering).`
+                : "TF-IDF lexical similarity baseline active on /structure."
+            }
           />
         </div>
 

@@ -7,6 +7,7 @@ import {
   createSupabaseAuditStore,
 } from "@/features/crawler/jobs";
 import { GUEST_COOKIE_NAME, verifyGuestTokenCookie } from "@/features/guest/quota";
+import { dispatchMlCollectionJob } from "@/features/ml/collection";
 import { LEDGER_ERRORS } from "@/lib/microcopy";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -113,6 +114,19 @@ export async function POST(request: NextRequest) {
       },
       { status: 500 }
     );
+  }
+
+  try {
+    for (const row of (updated ?? []).slice(0, 20)) {
+      if (row.id) {
+        await dispatchMlCollectionJob(admin, {
+          kind: "finding_feedback",
+          findingId: String(row.id),
+        });
+      }
+    }
+  } catch {
+    // Non-fatal ML collection hook
   }
 
   return NextResponse.json({

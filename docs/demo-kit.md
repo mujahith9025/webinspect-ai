@@ -1,46 +1,28 @@
-# WebInspect AI — Demo Kit & Academic Report Outline
+# WebInspect AI — V3 Demo Kit & Academic Report Guide
 
 ## Part A: Owned-Site Live Demo Audit Profile
 
-- **Recommended Owned Demo Target:** `https://webinspect-ai.vercel.app` (or any staging static HTML fixture hosted under your own domain) — never run unprompted live load demos against third-party domains.
-- **Baseline Checks Demonstrated:**
-  1. Intake validation (`/`) — demonstrates instant SSRF rejection of `http://127.0.0.1` vs valid queueing of owned URL.
-  2. Live crawl telemetry (`/audit/[auditId]`) — six analyzer ledger lines filling cleanly alongside Page Field route squares.
-  3. Inspection Workspace (`/overview` & `/issues`) — Dev View vs Simple View toggle, `⌘K` command search, CSV export with formula neutralization.
-  4. Grounded AI Margin Note (`/issues/[ruleId]`) — `Explain Finding` citing stored evidence fragments + `draft - review` fix drafts + `Helpful` persistence.
-  5. Reporting & Revocable Privacy (`/reports` -> `/r/[token]`) — multi-page B&W archival PDF export, expiring `noindex` share link, and immediate revocation test.
-  6. Production Telemetry (`/status`) — live 24h metrics, OpenTelemetry spans, and `Run Synthetic Alert Test`.
+- **Recommended Owned Demo Target:** `https://webinspect-ai.vercel.app` (or a staging static HTML fixture hosted under your own domain) — never run unprompted live load demos against third-party domains.
+- **Core Flows Demonstrated (Versions 1, 2 & 3):**
+  1. **Intake Validation (`/`):** Demonstrates instant SSRF rejection (`http://127.0.0.1`, `http://169.254.169.254`) vs valid queueing of an owned public URL.
+  2. **Live Crawl & Deterministic Workspace (`/audit/[auditId]`, `/overview`, `/issues/[ruleId]`):** Shows Page Field squares filling live, Site Core (`25/25/20/10/10/10`), Ruled CWV scales with honest `Not measured` states, Dev View / Simple View toggle, `⌘K` command search, and `Verify Single Fix`.
+  3. **Version 2 Operations (`/schedules`, `/alerts`, `/structure`, `/ai-readiness`):** Demonstrates recurring `Asia/Kolkata` schedules, multi-channel alert rules & `/unsubscribe`, BFS click-depth architectural plan + accessible Tree Table, and standalone RFC 9309 AI Search Readiness matrix.
+  4. **Version 3 Intelligence, Agency Portfolios & Branded Portal (`/ask`, `/portfolio`, `/team`, `/reports`, `/r/[token]`):** Demonstrates grounded Enquiry Sheet Q&A with unconfirmed Action Drafts, paginated Client Portfolio Register enforcing `client_viewer` folder isolation, branded multi-template dossier (`Executive`/`Developer`/`Progress`) with locked **Method & Limitations** and `Pending Approval` workflow, and read-only Client Portal (`Static SVG` + optional Three.js fallback).
+  5. **ML Consent Gate & Production Telemetry (`/settings#ml-data-gate`, `/status`):** Demonstrates opt-in/opt-out instant purge, honest dashed/hatched `"NOT ENOUGH DATA · OFF"` ML placeholder grammar, and live 24h AI quality, ML drift, cost/quota telemetry & `Run Synthetic Alert Test`.
 
 ---
 
-## Part B: 5-Minute Structured Demo Script
+## Part B: 7-Minute End-to-End Demo Script (V1 -> V3)
 
-- **0:00 – 0:45 | Problem & Design Contract (`/`):** Show the Swiss archival Inspection Ledger layout, submit an SSRF URL (`http://169.254.169.254`) to demonstrate defense-in-depth blocking, then submit your owned target URL.
-- **0:45 – 1:45 | Live Crawl & Six Analyzers (`/audit/[auditId]`):** Point out robots/sitemap parsing, per-host politeness, real-time logs, and unmeasured honesty badges (`Not measured` never disguised as passed).
-- **1:45 – 3:00 | Workspace & Verification (`/overview`, `/issues/[ruleId]`):** Walk through Site Core weighted layers (`25/25/20/10/10/10`), Ruled Core Web Vitals scales (Lab vs CrUX Field), and `Verify Single Fix`.
-- **3:00 – 4:15 | Grounded AI & Reporting (`/issues`, `/reports`, `/r/[token]`):** Generate an `AI explanation` showing exact quoted evidence fragments, point out `"draft - review"` + contextual guess warning on `alt_text`, download the B&W multi-page PDF, open an expiring `noindex` share URL, and click `Revoke Link` to prove instant termination.
-- **4:15 – 5:00 | Production Operations (`/status`, `/bot`):** Open System Status, review live sanitized metrics, trigger `Run Synthetic Alert Test`, and note CI gates & instant Vercel rollback capability.
+- **0:00 – 1:00 | Design Contract & Security Gate (`/`):** Show the Swiss archival Inspection Ledger, test an SSRF block (`http://169.254.169.254`), and inspect `https://webinspect-ai.vercel.app`.
+- **1:00 – 2:15 | Live Crawl & Deterministic Scoring (`/audit/[auditId]`, `/overview`, `/issues/[ruleId]`):** Walk through Site Core weighted layers, `Not measured` transparency, and `Verify Single Fix` plus grounded `draft - review` AI Margin Notes.
+- **2:15 – 3:30 | V2 Automation & Architecture (`/schedules`, `/alerts`, `/structure`, `/ai-readiness`):** Highlight scheduled audit slot deduplication, GitHub issue work order preview (`awaiting_verification`), interactive Site Structure click-depth map/table parity, and unpenalized AI Search Readiness.
+- **3:30 – 5:00 | V3 Teams, Enquiry Sheet & Branded Client Portal (`/portfolio`, `/ask`, `/reports`, `/r/[token]`):** Filter the paginated Client Portfolio Register, ask *"What should we fix first?"* on `/ask` (showing read-only tool citations + unconfirmed client email draft), inspect custom WCAG AA contrast checks + locked **Method & Limitations** in `/reports`, download B&W PDF, and revoke an expiring `/r/[token]` link live.
+- **5:00 – 6:15 | ML Honest Data Gate (`/settings#ml-data-gate`, `/history`):** Toggle opt-in/opt-out (`0` live records purged on opt-out) and show dashed/hatched `"NOT ENOUGH DATA · OFF"` anomaly/priority cards that never touch Site Core scores.
+- **6:15 – 7:00 | Production Hardening & Rollback Readiness (`/status`, `/terms`, `/privacy`):** Review V1+V2+V3 telemetry (`AI Quality`, `ML Drift`, `Combined AI Cost & Org Quotas`), fire `Run Synthetic Alert Test`, and note CI quality gates & `rollback_v3_to_v2.sql`.
 
 ---
 
-## Part C: Academic / Technical Report Outline
+## Part C: Complete Academic & Technical Report
 
-### 1. System Architecture
-- **1.1 Control vs Execution Separation:** Next.js App Router SSR/PPR boundary, RLS-enforced Supabase data model, signed `HttpOnly` guest cookies vs authenticated project ownership.
-- **1.2 Durable Crawl Pipeline:** Postgres row-level lease state machine (`queued -> crawling -> analyzing -> scoring -> done/partial/failed`), resumable BFS frontiers, stale-lease reclaim.
-- **1.3 Security Architecture:** Socket-level IP pinning against DNS rebinding, isolated Playwright browser interception, CSP/HSTS, BotID + HMAC-IP rate limits, CWE-1236 CSV protection.
-
-### 2. Deterministic Analysis & Scoring Method
-- **2.1 Rule Registry & Evidence Model:** 52 pure, fixture-tested rules across SEO, Links, Images, Content, Accessibility (`axe-core`), and passive Security Hygiene.
-- **2.2 Weighted Health Score Formalism:** Deductions (`max(0, 100 - sum(penalty * reach))`), proportional reweighting for partial telemetry (`not_measured`), site-wide blocker caps (`<= 50`), Fix First ROI priority equation.
-- **2.3 Grounded LLM Pipeline:** Zero-tool structured schema extraction (`ai` SDK), untrusted data delimiting (`<untrusted_crawled_content>`), hallucinated citation rejection, SHA-256 digest caching, and deterministic offline fallback.
-
-### 3. Verification & Empirical Testing
-- **3.1 Analyzer Accuracy:** Planted-defect vs clean-site fixture test suites (false-positive / false-negative validation).
-- **3.2 Security & Hostile Target Testing:** DNS rebinding, slow/stalled sockets, oversized stream truncation, redirect loops, concurrent worker lease contention load benchmark.
-- **3.3 Quality, Performance & Accessibility:** Automated CI budgets (Three.js zero-LCP impact, bundle size limits), cross-browser Playwright responsive (`360px`–`1920px`), 200% zoom, reduced motion, and WCAG 2.2 AA (`AxeBuilder`).
-
-### 4. Limitations & Future Work
-- **4.1 Accessibility Automation Bounds:** Automated checks verify ~30–40% of WCAG criteria; screen-reader usability, focus logic, and alt-text accuracy require manual review.
-- **4.2 Contextual AI Image Alt-Text:** Without vision-model pixel transmission, generated alt-text remains a contextual guess explicitly labeled `draft - review`.
-- **4.3 Crawl & Telemetry Constraints:** Dynamic SPAs behind hard CAPTCHAs/WAF challenges report honestly as `unverified / not_measured` to avoid deceptive scoring; Observability Plus / Vercel Agent PR reviews depend on Pro/Enterprise billing tiers.
+The full technical evaluation report is maintained in [docs/academic-report.md](file:///d:/My%20Project/WebInspect%20AI/docs/academic-report.md), covering system architecture, deterministic scoring & empirical ML data gating, multi-tenant RLS isolation, security verification, performance/accessibility evaluation, and honest platform limitations.

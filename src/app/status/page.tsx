@@ -207,6 +207,45 @@ async function LiveSystemStatusContent() {
                 webhooks)
               </p>
             </div>
+
+            <div className="border p-4 bg-[var(--paper)] space-y-1">
+              <p className="font-mono-ledger text-xs uppercase text-[var(--ink-muted)]">
+                AI QUALITY &amp; ASK GROUNDING (24H)
+              </p>
+              <p className="ledger-numeral text-3xl font-semibold">
+                {snapshot.askEnquiries24h}
+              </p>
+              <p className="font-mono-ledger text-xs text-[var(--ink-muted)]">
+                {snapshot.askMissingData24h} honest missing ·{" "}
+                {snapshot.aiNegativeFeedback24h}/{snapshot.aiTotalFeedback24h} unhelpful
+              </p>
+            </div>
+
+            <div className="border p-4 bg-[var(--paper)] space-y-1">
+              <p className="font-mono-ledger text-xs uppercase text-[var(--ink-muted)]">
+                ML DATA GATE &amp; DRIFT
+              </p>
+              <p className="ledger-numeral text-3xl font-semibold">
+                {snapshot.mlActiveModelsCount} Active
+              </p>
+              <p className="font-mono-ledger text-xs text-[var(--ink-muted)]">
+                {snapshot.mlOptedInUsers} opt-ins · {snapshot.mlRealSamplesTotal} real
+                samples · {snapshot.mlDriftedModelsCount} drifted
+              </p>
+            </div>
+
+            <div className="border p-4 bg-[var(--paper)] space-y-1">
+              <p className="font-mono-ledger text-xs uppercase text-[var(--ink-muted)]">
+                COMBINED AI COST &amp; ORG QUOTAS
+              </p>
+              <p className="ledger-numeral text-3xl font-semibold">
+                ${snapshot.aiCombinedCostUsd24h.toFixed(4)}
+              </p>
+              <p className="font-mono-ledger text-xs text-[var(--ink-muted)]">
+                Cap &lt; ${ALERT_THRESHOLDS.maxAiCostUsd24h.toFixed(2)} ·{" "}
+                {snapshot.orgQuotaNearLimitCount} org(s) &ge; 80% monthly cap
+              </p>
+            </div>
           </div>
         )}
       </section>

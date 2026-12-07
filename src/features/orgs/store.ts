@@ -731,7 +731,7 @@ export async function getPortfolioRegister(
       .eq("org_id", params.orgId),
     client
       .from("project_tasks")
-      .select("folder_id, project_id, status")
+      .select("id, folder_id, project_id, status")
       .eq("org_id", params.orgId)
       .neq("status", "done"),
   ]);
@@ -767,31 +767,58 @@ export async function getPortfolioRegister(
 
   const projectIds = (projects ?? []).map((p) => p.id as string);
 
-  const [auditsRes, schedulesRes] =
-    projectIds.length > 0
+  /** Split large IN lists into <=100-item chunks to avoid PostgREST URI caps on large portfolios. */
+  const chunkArray = <T>(items: T[], size = 100): T[][] => {
+    const out: T[][] = [];
+    for (let i = 0; i < items.length; i += size) {
+      out.push(items.slice(i, i + size));
+    }
+    return out;
+  };
+
+  const projectChunks = chunkArray(projectIds, 100);
+  const perChunkAuditLimit = Math.min(4000, Math.max(400, projectIds.length * 4));
+
+  const [auditChunkResults, scheduleChunkResults] =
+    projectChunks.length > 0
       ? await Promise.all([
-          client
-            .from("audits")
-            .select("id, project_id, overall_score, status, created_at")
-            .eq("org_id", params.orgId)
-            .in("project_id", projectIds)
-            .eq("status", "done")
-            .order("created_at", { ascending: false })
-            .limit(400),
-          client
-            .from("schedules")
-            .select("project_id, next_run_at, is_active")
-            .eq("org_id", params.orgId)
-            .in("project_id", projectIds)
-            .eq("is_active", true),
+          Promise.all(
+            projectChunks.map((chunk) =>
+              client
+                .from("audits")
+                .select("id, project_id, overall_score, status, created_at")
+                .eq("org_id", params.orgId)
+                .in("project_id", chunk)
+                .eq("status", "done")
+                .order("created_at", { ascending: false })
+                .limit(perChunkAuditLimit)
+            )
+          ),
+          Promise.all(
+            projectChunks.map((chunk) =>
+              client
+                .from("schedules")
+                .select("project_id, next_run_at, is_active")
+                .eq("org_id", params.orgId)
+                .in("project_id", chunk)
+                .eq("is_active", true)
+            )
+          ),
         ])
-      : [{ data: [] }, { data: [] }];
+      : [[], []];
+
+  const auditRows = auditChunkResults
+    .flatMap((res) => res.data ?? [])
+    .sort((a, b) =>
+      String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""))
+    );
+  const scheduleRows = scheduleChunkResults.flatMap((res) => res.data ?? []);
 
   const auditsByProject = new Map<
     string,
     Array<{ id: string; overall_score: number | null; created_at: string }>
   >();
-  for (const a of auditsRes.data ?? []) {
+  for (const a of auditRows) {
     const pid = a.project_id as string;
     const arr = auditsByProject.get(pid) ?? [];
     if (arr.length < 2) {
@@ -808,50 +835,114 @@ export async function getPortfolioRegister(
     .map((arr) => arr[0]?.id)
     .filter((id): id is string => Boolean(id));
 
-  const [scoresRes, findingsRes] =
-    latestAuditIds.length > 0
+  const auditChunks = chunkArray(latestAuditIds, 100);
+  const [scoreChunkResults, findingChunkResults] =
+    auditChunks.length > 0
       ? await Promise.all([
-          client
-            .from("scores")
-            .select("audit_id, category, score, status, critical_count, high_count")
-            .in("audit_id", latestAuditIds),
-          client
-            .from("findings")
-            .select("audit_id, severity, status")
-            .in("audit_id", latestAuditIds)
-            .eq("status", "open")
-            .in("severity", ["critical", "high"]),
+          Promise.all(
+            auditChunks.map((chunk) =>
+              client
+                .from("scores")
+                .select("audit_id, category, score, status, critical_count, high_count")
+                .in("audit_id", chunk)
+            )
+          ),
+          Promise.all(
+            auditChunks.map((chunk) =>
+              client
+                .from("findings")
+                .select("audit_id, severity, status")
+                .in("audit_id", chunk)
+                .eq("status", "open")
+                .in("severity", ["critical", "high"])
+            )
+          ),
         ])
-      : [{ data: [] }, { data: [] }];
+      : [[], []];
 
   const scoresByAudit = new Map<
     string,
     Array<{ category: string; score: number | null; status: string }>
   >();
-  for (const s of scoresRes.data ?? []) {
-    const aid = s.audit_id as string;
-    const arr = scoresByAudit.get(aid) ?? [];
-    arr.push({
-      category: s.category as string,
-      score: (s.score as number | null) ?? null,
-      status: s.status as string,
-    });
-    scoresByAudit.set(aid, arr);
+  for (const res of scoreChunkResults) {
+    for (const s of res.data ?? []) {
+      const aid = s.audit_id as string;
+      const arr = scoresByAudit.get(aid) ?? [];
+      arr.push({
+        category: s.category as string,
+        score: (s.score as number | null) ?? null,
+        status: s.status as string,
+      });
+      scoresByAudit.set(aid, arr);
+    }
   }
 
   const countsByAudit = new Map<string, { critical: number; high: number }>();
-  for (const f of findingsRes.data ?? []) {
-    const aid = f.audit_id as string;
-    const cur = countsByAudit.get(aid) ?? { critical: 0, high: 0 };
-    if (f.severity === "critical") cur.critical += 1;
-    else if (f.severity === "high") cur.high += 1;
-    countsByAudit.set(aid, cur);
+  for (const res of findingChunkResults) {
+    for (const f of res.data ?? []) {
+      const aid = f.audit_id as string;
+      const cur = countsByAudit.get(aid) ?? { critical: 0, high: 0 };
+      if (f.severity === "critical") cur.critical += 1;
+      else if (f.severity === "high") cur.high += 1;
+      countsByAudit.set(aid, cur);
+    }
   }
 
   const nextScheduleByProject = new Map<string, string>();
-  for (const sch of schedulesRes.data ?? []) {
+  for (const sch of scheduleRows) {
     if (sch.next_run_at) {
-      nextScheduleByProject.set(sch.project_id as string, sch.next_run_at as string);
+      const pid = sch.project_id as string;
+      const cur = nextScheduleByProject.get(pid);
+      const nextVal = sch.next_run_at as string;
+      if (!cur || nextVal < cur) {
+        nextScheduleByProject.set(pid, nextVal);
+      }
+    }
+  }
+
+  // Pre-index projects, folder members, and open tasks cleanly in O(N) instead of nested scans.
+  const projectToFolder = new Map<string, string>();
+  const projectsByFolder = new Map<string, typeof projects>();
+  for (const proj of projects ?? []) {
+    const pid = proj.id as string;
+    const fid = (proj.folder_id as string | null) ?? "__unassigned__";
+    if (proj.folder_id) {
+      projectToFolder.set(pid, proj.folder_id as string);
+    }
+    const bucket = projectsByFolder.get(fid) ?? [];
+    bucket.push(proj);
+    projectsByFolder.set(fid, bucket);
+  }
+
+  const membersByFolder = new Map<string, Array<{ userId: string; label: string }>>();
+  for (const fm of folderMembers ?? []) {
+    const fid = fm.folder_id as string;
+    const uid = fm.user_id as string;
+    const bucket = membersByFolder.get(fid) ?? [];
+    bucket.push({ userId: uid, label: profileLabel.get(uid) ?? "Member" });
+    membersByFolder.set(fid, bucket);
+  }
+
+  const openTaskCountByProject = new Map<string, number>();
+  const openTaskIdsByFolder = new Map<string, Set<string>>();
+  for (let idx = 0; idx < (tasks ?? []).length; idx += 1) {
+    const task = tasks![idx];
+    const tid = (task.id as string | undefined) ?? `t-${idx}`;
+    const pid = (task.project_id as string | null) ?? null;
+    const directFid = (task.folder_id as string | null) ?? null;
+    if (pid) {
+      openTaskCountByProject.set(pid, (openTaskCountByProject.get(pid) ?? 0) + 1);
+      const inferredFid = projectToFolder.get(pid);
+      if (inferredFid) {
+        const set = openTaskIdsByFolder.get(inferredFid) ?? new Set<string>();
+        set.add(tid);
+        openTaskIdsByFolder.set(inferredFid, set);
+      }
+    }
+    if (directFid) {
+      const set = openTaskIdsByFolder.get(directFid) ?? new Set<string>();
+      set.add(tid);
+      openTaskIdsByFolder.set(directFid, set);
     }
   }
 
@@ -865,7 +956,7 @@ export async function getPortfolioRegister(
   ];
 
   const rows: PortfolioClientRow[] = folderList.map((folder) => {
-    const folderProjects = (projects ?? []).filter((p) => p.folder_id === folder.id);
+    const folderProjects = projectsByFolder.get(folder.id) ?? [];
     const websites: PortfolioWebsiteItem[] = folderProjects.map((p) => {
       const pid = p.id as string;
       const runs = auditsByProject.get(pid) ?? [];
@@ -880,7 +971,7 @@ export async function getPortfolioRegister(
       const fCounts = latest
         ? (countsByAudit.get(latest.id) ?? { critical: 0, high: 0 })
         : { critical: 0, high: 0 };
-      const openTasks = (tasks ?? []).filter((t) => t.project_id === pid).length;
+      const openTasks = openTaskCountByProject.get(pid) ?? 0;
 
       return {
         projectId: pid,
@@ -937,23 +1028,19 @@ export async function getPortfolioRegister(
       };
     });
 
-    const nextScheduledAuditAt =
-      websites
-        .map((w) => w.nextScheduledAuditAt)
-        .filter((d): d is string => Boolean(d))
-        .sort()[0] ?? null;
+    let nextScheduledAuditAt: string | null = null;
+    for (const w of websites) {
+      if (
+        w.nextScheduledAuditAt &&
+        (!nextScheduledAuditAt || w.nextScheduledAuditAt < nextScheduledAuditAt)
+      ) {
+        nextScheduledAuditAt = w.nextScheduledAuditAt;
+      }
+    }
 
-    const openTaskCount = (tasks ?? []).filter(
-      (t) =>
-        t.folder_id === folder.id || websites.some((w) => w.projectId === t.project_id)
-    ).length;
+    const openTaskCount = openTaskIdsByFolder.get(folder.id)?.size ?? 0;
 
-    const assignedMembers = (folderMembers ?? [])
-      .filter((fm) => fm.folder_id === folder.id)
-      .map((fm) => ({
-        userId: fm.user_id as string,
-        label: profileLabel.get(fm.user_id as string) ?? "Member",
-      }));
+    const assignedMembers = membersByFolder.get(folder.id) ?? [];
 
     return {
       folderId: folder.id,

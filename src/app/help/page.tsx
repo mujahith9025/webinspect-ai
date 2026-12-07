@@ -233,6 +233,12 @@ export default function HelpPage() {
           >
             System Status →
           </Link>
+          <Link
+            href="/terms"
+            className="border px-3 py-2 hover:bg-[var(--paper-elevated)]"
+          >
+            Terms of Use →
+          </Link>
         </div>
       </div>
     </LedgerShell>

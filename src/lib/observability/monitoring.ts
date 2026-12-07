@@ -13,6 +13,9 @@ export interface OperationalAlert {
     | "MISSED_SCHEDULES_HIGH"
     | "DELIVERY_FAILURE_RATE_HIGH"
     | "GITHUB_EXPORT_ERROR_RATE"
+    | "AI_QUALITY_DEGRADATION"
+    | "ML_MODEL_DRIFT_HIGH"
+    | "COST_QUOTA_PRESSURE"
     | "SYNTHETIC_TEST_ALERT";
   severity: "warning" | "critical";
   title: string;
@@ -44,6 +47,17 @@ export interface MonitoringSnapshot {
   deliveriesFailed24h: number;
   deliveryFailureRatePct: number | null;
   githubExportErrors24h: number;
+  askEnquiries24h: number;
+  askMissingData24h: number;
+  askCostUsd24h: number;
+  aiNegativeFeedback24h: number;
+  aiTotalFeedback24h: number;
+  aiCombinedCostUsd24h: number;
+  mlOptedInUsers: number;
+  mlRealSamplesTotal: number;
+  mlDriftedModelsCount: number;
+  mlActiveModelsCount: number;
+  orgQuotaNearLimitCount: number;
   recentAlerts24h: Array<{
     id: string;
     code: string;
@@ -65,6 +79,13 @@ export const ALERT_THRESHOLDS = {
   minDeliverySamplesForRate: 2,
   maxDeliveryFailureRatePct: 25,
   maxGitHubExportErrors24h: 3,
+  minAiFeedbackSamples: 5,
+  maxAiNegativeFeedbackRatePct: 40,
+  minAiFallbackSamples: 5,
+  maxAiFallbackRatePct: 50,
+  maxMlDriftPsi: 0.25,
+  aiCostWarningUsd24h: 3.75,
+  maxOrgQuotaPressureCount: 3,
 } as const;
 
 export type OperationalAlertEvaluationInput = Omit<
@@ -76,6 +97,17 @@ export type OperationalAlertEvaluationInput = Omit<
   | "deliveriesFailed24h"
   | "deliveryFailureRatePct"
   | "githubExportErrors24h"
+  | "askEnquiries24h"
+  | "askMissingData24h"
+  | "askCostUsd24h"
+  | "aiNegativeFeedback24h"
+  | "aiTotalFeedback24h"
+  | "aiCombinedCostUsd24h"
+  | "mlOptedInUsers"
+  | "mlRealSamplesTotal"
+  | "mlDriftedModelsCount"
+  | "mlActiveModelsCount"
+  | "orgQuotaNearLimitCount"
 > & {
   missedSchedules24h?: number;
   autoPausedSchedulesCount?: number;
@@ -83,6 +115,17 @@ export type OperationalAlertEvaluationInput = Omit<
   deliveriesFailed24h?: number;
   deliveryFailureRatePct?: number | null;
   githubExportErrors24h?: number;
+  askEnquiries24h?: number;
+  askMissingData24h?: number;
+  askCostUsd24h?: number;
+  aiNegativeFeedback24h?: number;
+  aiTotalFeedback24h?: number;
+  aiCombinedCostUsd24h?: number;
+  mlOptedInUsers?: number;
+  mlRealSamplesTotal?: number;
+  mlDriftedModelsCount?: number;
+  mlActiveModelsCount?: number;
+  orgQuotaNearLimitCount?: number;
 };
 
 export function evaluateOperationalAlerts(
@@ -135,14 +178,74 @@ export function evaluateOperationalAlerts(
     });
   }
 
-  if (snapshot.aiCostUsd24h >= ALERT_THRESHOLDS.maxAiCostUsd24h) {
+  const combinedCost24h =
+    snapshot.aiCombinedCostUsd24h ??
+    snapshot.aiCostUsd24h + (snapshot.askCostUsd24h ?? 0);
+
+  if (combinedCost24h >= ALERT_THRESHOLDS.maxAiCostUsd24h) {
     alerts.push({
       code: "AI_DAILY_BUDGET_ALERT",
       severity: "critical",
       title: "Daily AI Gateway spend threshold reached",
-      detail: "Estimated 24h AI explanation cost crossed threshold.",
+      detail: "Estimated 24h AI explanation + Ask Your Audit cost crossed threshold.",
       threshold: `< $${ALERT_THRESHOLDS.maxAiCostUsd24h.toFixed(2)}`,
-      observed: `$${snapshot.aiCostUsd24h.toFixed(4)}`,
+      observed: `$${combinedCost24h.toFixed(4)}`,
+      triggeredAt: nowIso,
+    });
+  } else if (
+    combinedCost24h >= ALERT_THRESHOLDS.aiCostWarningUsd24h ||
+    (snapshot.orgQuotaNearLimitCount ?? 0) >= ALERT_THRESHOLDS.maxOrgQuotaPressureCount
+  ) {
+    alerts.push({
+      code: "COST_QUOTA_PRESSURE",
+      severity: "warning",
+      title: "AI budget or organization monthly quota pressure detected",
+      detail:
+        "Combined 24h AI spend neared free-tier warning cap or multiple organizations reached >=80% monthly audit quota.",
+      threshold: `spend < $${ALERT_THRESHOLDS.aiCostWarningUsd24h.toFixed(2)}, orgsNearCap < ${ALERT_THRESHOLDS.maxOrgQuotaPressureCount}`,
+      observed: `$${combinedCost24h.toFixed(4)}, orgsNearCap=${snapshot.orgQuotaNearLimitCount ?? 0}`,
+      triggeredAt: nowIso,
+    });
+  }
+
+  const aiTotalFeedback = snapshot.aiTotalFeedback24h ?? 0;
+  const aiNegativeFeedback = snapshot.aiNegativeFeedback24h ?? 0;
+  const aiNegPct =
+    aiTotalFeedback > 0 ? Math.round((aiNegativeFeedback / aiTotalFeedback) * 100) : 0;
+  const totalAiRequests = snapshot.aiCalls24h + (snapshot.askEnquiries24h ?? 0);
+  const aiFallbackPct =
+    totalAiRequests > 0
+      ? Math.round((snapshot.aiFallback24h / totalAiRequests) * 100)
+      : 0;
+
+  if (
+    (aiTotalFeedback >= ALERT_THRESHOLDS.minAiFeedbackSamples &&
+      aiNegPct >= ALERT_THRESHOLDS.maxAiNegativeFeedbackRatePct) ||
+    (totalAiRequests >= ALERT_THRESHOLDS.minAiFallbackSamples &&
+      aiFallbackPct >= ALERT_THRESHOLDS.maxAiFallbackRatePct)
+  ) {
+    alerts.push({
+      code: "AI_QUALITY_DEGRADATION",
+      severity: "warning",
+      title: "AI grounding quality or fallback spike detected",
+      detail:
+        "Unhelpful feedback rate or deterministic fallback share exceeded safe V3 quality thresholds.",
+      threshold: `unhelpful < ${ALERT_THRESHOLDS.maxAiNegativeFeedbackRatePct}%, fallback < ${ALERT_THRESHOLDS.maxAiFallbackRatePct}%`,
+      observed: `unhelpful=${aiNegPct}% (${aiNegativeFeedback}/${aiTotalFeedback}), fallback=${aiFallbackPct}% (${snapshot.aiFallback24h}/${totalAiRequests})`,
+      triggeredAt: nowIso,
+    });
+  }
+
+  const driftedCount = snapshot.mlDriftedModelsCount ?? 0;
+  if (driftedCount > 0) {
+    alerts.push({
+      code: "ML_MODEL_DRIFT_HIGH",
+      severity: "critical",
+      title: "ML model distribution drift detected",
+      detail:
+        "One or more registered ML models exceeded PSI drift limits; engage kill switch or fall back to deterministic ranking.",
+      threshold: `driftedModels = 0 (PSI < ${ALERT_THRESHOLDS.maxMlDriftPsi})`,
+      observed: `${driftedCount} model(s) drifted`,
       triggeredAt: nowIso,
     });
   }
@@ -219,6 +322,9 @@ export async function collectMonitoringSnapshot(
 ): Promise<MonitoringSnapshot> {
   const windowHours = 24;
   const sinceIso = new Date(nowMs - windowHours * 60 * 60 * 1000).toISOString();
+  const monthStartIso = new Date(
+    Date.UTC(new Date(nowMs).getUTCFullYear(), new Date(nowMs).getUTCMonth(), 1)
+  ).toISOString();
   const overdueCutoffIso = new Date(
     nowMs - ALERT_THRESHOLDS.maxOverdueGraceMinutes * 60 * 1000
   ).toISOString();
@@ -236,6 +342,12 @@ export async function collectMonitoringSnapshot(
     deliveriesRows,
     webhookErrorRows,
     githubExportErrorEvents,
+    askEnquiryRows,
+    mlConsentRows,
+    mlRealSampleRows,
+    mlRegistryRows,
+    orgRows,
+    orgUsageRows,
   ] = await Promise.all([
     admin
       .from("audits")
@@ -248,7 +360,7 @@ export async function collectMonitoringSnapshot(
     admin.from("performance_metrics").select("status").gte("created_at", sinceIso),
     admin
       .from("ai_explanations")
-      .select("generation_mode, estimated_cost_usd")
+      .select("generation_mode, estimated_cost_usd, feedback_helpful")
       .gte("created_at", sinceIso),
     admin
       .from("usage_events")
@@ -296,6 +408,47 @@ export async function collectMonitoringSnapshot(
         .eq("event_type", "github_export_error")
         .gte("created_at", sinceIso)
     ),
+    safeQueryRows<{
+      generation_mode: string | null;
+      is_missing_data: boolean | null;
+      estimated_cost_usd: number | null;
+    }>(
+      admin
+        .from("audit_enquiries")
+        .select("generation_mode, is_missing_data, estimated_cost_usd")
+        .gte("created_at", sinceIso)
+    ),
+    safeQueryRows<{ user_id: string }>(
+      admin.from("ml_consent_preferences").select("user_id").eq("opted_in", true)
+    ),
+    safeQueryRows<{ id: string }>(
+      admin
+        .from("ml_dataset_samples")
+        .select("id")
+        .eq("is_synthetic_excluded", false)
+        .limit(50000)
+    ),
+    safeQueryRows<{
+      status: string;
+      kill_switch_engaged: boolean | null;
+      drift_status: string | null;
+      drift_psi: number | null;
+    }>(
+      admin
+        .from("ml_model_registry")
+        .select("status, kill_switch_engaged, drift_status, drift_psi")
+    ),
+    safeQueryRows<{ id: string; monthly_audit_limit: number | null }>(
+      admin.from("organizations").select("id, monthly_audit_limit")
+    ),
+    safeQueryRows<{ org_id: string | null }>(
+      admin
+        .from("usage_events")
+        .select("org_id")
+        .eq("event_type", "audit_started")
+        .not("org_id", "is", null)
+        .gte("created_at", monthStartIso)
+    ),
   ]);
 
   const audits = auditsRes.data ?? [];
@@ -342,13 +495,58 @@ export async function collectMonitoringSnapshot(
   const psiFailures24h = psiRows.filter((p) => p.status === "not_measured").length;
 
   const aiRows = aiRes.data ?? [];
-  const aiFallback24h = aiRows.filter(
+  const aiFallbackExplanations = aiRows.filter(
     (a) => a.generation_mode === "deterministic_fallback"
+  ).length;
+  const aiTotalFeedback24h = aiRows.filter(
+    (a) => a.feedback_helpful === true || a.feedback_helpful === false
+  ).length;
+  const aiNegativeFeedback24h = aiRows.filter(
+    (a) => a.feedback_helpful === false
   ).length;
   const aiCostUsd24h = aiRows.reduce((sum, row) => {
     const val = Number(row.estimated_cost_usd ?? 0);
     return sum + (Number.isFinite(val) ? val : 0);
   }, 0);
+
+  const askEnquiries24h = askEnquiryRows.length;
+  const askFallback24h = askEnquiryRows.filter(
+    (q) => q.generation_mode === "deterministic_fallback"
+  ).length;
+  const askMissingData24h = askEnquiryRows.filter(
+    (q) => q.is_missing_data === true
+  ).length;
+  const askCostUsd24h = askEnquiryRows.reduce((sum, row) => {
+    const val = Number(row.estimated_cost_usd ?? 0);
+    return sum + (Number.isFinite(val) ? val : 0);
+  }, 0);
+  const aiFallback24h = aiFallbackExplanations + askFallback24h;
+  const aiCombinedCostUsd24h = aiCostUsd24h + askCostUsd24h;
+
+  const mlOptedInUsers = mlConsentRows.length;
+  const mlRealSamplesTotal = mlRealSampleRows.length;
+  const mlActiveModelsCount = mlRegistryRows.filter(
+    (m) => m.status === "active" && !m.kill_switch_engaged
+  ).length;
+  const mlDriftedModelsCount = mlRegistryRows.filter(
+    (m) =>
+      m.drift_status === "drifted" ||
+      (m.drift_psi !== null &&
+        Number.isFinite(Number(m.drift_psi)) &&
+        Number(m.drift_psi) >= ALERT_THRESHOLDS.maxMlDriftPsi)
+  ).length;
+
+  const orgAuditCountByOrg = new Map<string, number>();
+  for (const row of orgUsageRows) {
+    if (row.org_id) {
+      orgAuditCountByOrg.set(row.org_id, (orgAuditCountByOrg.get(row.org_id) ?? 0) + 1);
+    }
+  }
+  const orgQuotaNearLimitCount = orgRows.filter((org) => {
+    const cap = Math.max(1, Number(org.monthly_audit_limit ?? 40));
+    const used = orgAuditCountByOrg.get(org.id) ?? 0;
+    return used / cap >= 0.8;
+  }).length;
 
   const missedSchedules24h = scheduleRunsRows.length + overdueSchedulesRows.length;
   const autoPausedSchedulesCount = autoPausedSchedulesRows.length;
@@ -398,6 +596,17 @@ export async function collectMonitoringSnapshot(
     deliveriesFailed24h,
     deliveryFailureRatePct,
     githubExportErrors24h,
+    askEnquiries24h,
+    askMissingData24h,
+    askCostUsd24h: Number(askCostUsd24h.toFixed(6)),
+    aiNegativeFeedback24h,
+    aiTotalFeedback24h,
+    aiCombinedCostUsd24h: Number(aiCombinedCostUsd24h.toFixed(6)),
+    mlOptedInUsers,
+    mlRealSamplesTotal,
+    mlDriftedModelsCount,
+    mlActiveModelsCount,
+    orgQuotaNearLimitCount,
     recentAlerts24h,
   };
 

@@ -16,6 +16,8 @@ type SortColumn =
 
 type SortDirection = "asc" | "desc";
 
+export const PORTFOLIO_PAGE_SIZE = 25;
+
 function formatShortDate(iso: string | null): string {
   if (!iso) return "Unscheduled";
   const parsed = Date.parse(iso);
@@ -63,6 +65,7 @@ export function PortfolioRegisterClient({
   const [expandedFolderIds, setExpandedFolderIds] = useState<Record<string, boolean>>(
     {}
   );
+  const [page, setPage] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
 
   const allTags = useMemo(() => {
@@ -146,7 +149,18 @@ export function PortfolioRegisterClient({
     };
   }, [filteredAndSortedRows]);
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredAndSortedRows.length / PORTFOLIO_PAGE_SIZE)
+  );
+  const safePage = Math.min(page, totalPages);
+  const paginatedRows = useMemo(() => {
+    const start = (safePage - 1) * PORTFOLIO_PAGE_SIZE;
+    return filteredAndSortedRows.slice(start, start + PORTFOLIO_PAGE_SIZE);
+  }, [filteredAndSortedRows, safePage]);
+
   function toggleSort(col: SortColumn) {
+    setPage(1);
     if (sortCol === col) {
       setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
     } else {
@@ -341,7 +355,10 @@ export function PortfolioRegisterClient({
                 id="portfolio-filter-input"
                 type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search client, website, or tag…"
                 className="min-h-[40px] w-full sm:w-72 border bg-[var(--paper)] px-3 py-1.5 font-mono-ledger text-xs"
               />
@@ -349,7 +366,10 @@ export function PortfolioRegisterClient({
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setSelectedTag("all")}
+                    onClick={() => {
+                      setSelectedTag("all");
+                      setPage(1);
+                    }}
                     className={`min-h-[36px] border px-2.5 font-mono-ledger text-[11px] uppercase ${
                       selectedTag === "all"
                         ? "bg-[var(--ink)] text-[var(--paper)] border-[var(--ink)]"
@@ -362,7 +382,10 @@ export function PortfolioRegisterClient({
                     <button
                       key={tag}
                       type="button"
-                      onClick={() => setSelectedTag(tag)}
+                      onClick={() => {
+                        setSelectedTag(tag);
+                        setPage(1);
+                      }}
                       className={`min-h-[36px] border px-2.5 font-mono-ledger text-[11px] ${
                         selectedTag === tag
                           ? "bg-[var(--ink)] text-[var(--paper)] border-[var(--ink)]"
@@ -493,7 +516,7 @@ export function PortfolioRegisterClient({
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredAndSortedRows.map((row) => {
+                    {paginatedRows.map((row) => {
                       const isExpanded = Boolean(expandedFolderIds[row.folderId]);
                       const deltaText =
                         row.scoreDelta === null
@@ -638,7 +661,7 @@ export function PortfolioRegisterClient({
 
               {/* Mobile Compact Ruled Register Rows */}
               <div className="md:hidden divide-y">
-                {filteredAndSortedRows.map((row) => (
+                {paginatedRows.map((row) => (
                   <div key={row.folderId} className="p-4 space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <button
@@ -694,6 +717,42 @@ export function PortfolioRegisterClient({
                   </div>
                 ))}
               </div>
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Portfolio pagination"
+                  className="border-t px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-[var(--paper-elevated)] font-mono-ledger text-xs"
+                >
+                  <span className="text-[var(--ink-muted)] tabular-nums">
+                    Showing {(safePage - 1) * PORTFOLIO_PAGE_SIZE + 1}–
+                    {Math.min(
+                      safePage * PORTFOLIO_PAGE_SIZE,
+                      filteredAndSortedRows.length
+                    )}{" "}
+                    of {filteredAndSortedRows.length} client folders
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      disabled={safePage <= 1}
+                      className="min-h-[36px] border px-3 py-1 bg-[var(--paper)] disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <span className="tabular-nums">
+                      Page {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={safePage >= totalPages}
+                      className="min-h-[36px] border px-3 py-1 bg-[var(--paper)] disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </nav>
+              )}
             </div>
           )}
         </>

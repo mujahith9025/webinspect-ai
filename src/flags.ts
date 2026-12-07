@@ -423,3 +423,28 @@ export async function getAllV2FlagStates(
     aiReadiness,
   };
 }
+
+export interface V3FlagStates {
+  askYourAudit: boolean;
+  teamsPortfolios: boolean;
+  brandedReporting: boolean;
+  mlPredictions: boolean;
+}
+
+export async function getAllV3FlagStates(
+  context?: FlagEvaluationContext
+): Promise<V3FlagStates> {
+  const [askYourAudit, teamsPortfolios, brandedReporting, mlPredictions] =
+    await Promise.all([
+      isAskYourAuditEnabled(context),
+      isTeamsPortfoliosEnabled(context),
+      isBrandedReportingEnabled(context),
+      isMlPredictionsEnabled(context),
+    ]);
+  return {
+    askYourAudit,
+    teamsPortfolios,
+    brandedReporting,
+    mlPredictions,
+  };
+}

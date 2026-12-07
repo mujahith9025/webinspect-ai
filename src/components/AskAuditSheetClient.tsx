@@ -148,10 +148,20 @@ export function AskAuditSheetClient({
 
   if (!featureEnabled) {
     return (
-      <EmptyState
-        title="Ask Your Audit is disabled"
-        description="The ask-your-audit-enabled feature flag is currently turned off. Enable it in Vercel Flags to open the Enquiry Sheet."
-      />
+      <div className="space-y-6">
+        <header className="border-b pb-6">
+          <p className="font-mono-ledger text-xs uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+            VERSION 3 • ENQUIRY SHEET • FEATURE GATED
+          </p>
+          <h1 className="font-serif-ledger text-2xl font-semibold tracking-tight sm:text-3xl">
+            Ask Your Audit
+          </h1>
+        </header>
+        <EmptyState
+          title="Ask Your Audit is disabled"
+          description="The ask-your-audit-enabled feature flag is currently turned off. Enable it in Vercel Flags to open the Enquiry Sheet."
+        />
+      </div>
     );
   }
 

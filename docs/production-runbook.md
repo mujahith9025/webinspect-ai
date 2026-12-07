@@ -17,28 +17,27 @@
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_WEBHOOK_SECRET` | Optional Server Secret | GitHub OAuth/App connect + HMAC-SHA256 webhook verification |
 | `PSI_API_KEY` | Optional Server Secret | PageSpeed Insights API key for expanded quota |
 | `AI_GATEWAY_API_KEY` | Optional Server Secret | Vercel AI Gateway key (or Vercel OIDC token) |
+| `ML_DATASET_SALT` | Optional Server Secret | Dedicated HMAC-SHA256 salt for anonymizing consented Phase 18 ML dataset samples |
 | `OPS_ALERT_WEBHOOK_URL` | Optional Server Secret | HTTPS Slack/Discord/PagerDuty webhook target for `dispatchMonitoringAlerts` |
 
 ## 2. Database Migrations, Compatibility & Backups (Supabase)
 
-- Apply additive SQL files in `supabase/migrations/` (`20261204091500` .. `20261205182000`) cleanly using Supabase CLI / MCP (`apply_migration`).
-- All V2 schema changes (`phase10` .. `phase13`) are strictly additive on existing V1 tables (`audits`, `pages`, `schedules`, `findings` check expansion), maintaining **N-1 schema compatibility** with V1 deployments.
-- **Retention Cleanup:** Periodically invoke `SELECT public.run_phase8_retention_cleanup();` (or schedule via `pg_cron` on Pro) to prune expired `psi_cache`, stale unclaimed guest audits (`> 14d`), expired/revoked shares (`> 30d`), and old `usage_events` (`> 90d`).
-- **Backups:** Verify daily snapshots in Supabase Dashboard -> Database -> Backups before schema migrations; store clean `pg_dump` schema snapshots prior to breaking alters.
+- Apply additive SQL files in `supabase/migrations/` (`20261204091500` .. `20261207121500`) cleanly using Supabase CLI / MCP (`apply_migration`).
+- All V2 (`phase10` .. `phase13`) and V3 (`phase15` .. `phase19`) schema additions maintain **N-1 schema compatibility** with prior application builds during staged rollouts.
+- **Retention Cleanup:** Periodically invoke `SELECT public.run_phase19_retention_cleanup();` (extends `run_phase8_retention_cleanup()`) to prune expired `psi_cache`, stale unclaimed guest audits (`> 14d`), expired/revoked shares & invitations (`> 30d`), old `webhook_events`/`schedule_runs` (`> 90d`), and old `usage_events` (`> 90d`).
+- **Backups & Verified Restore Drill:** Verify snapshots before DDL changes. Non-destructive logical JSON export/restore integrity (`organizations -> projects -> audits -> scores`) and transaction rollback drills are verified in Postgres (`rollback_v3_to_v2.sql` + `supabase/tests/rls_isolation_v3.sql`).
 
-## 3. Staged Feature Flag Rollout Workflow (Version 2)
+## 3. Staged Feature Flag Rollout Workflow (Version 2 & Version 3)
 
-Four Vercel Flags (`flags-sdk` + `@flags-sdk/vercel` with `identifyWebInspectUser` matching `user.id`, `user.name`, `user.email`):
-- `scheduled-audits-enabled` (Phase 10 Schedules, Alert Rules, Digests & Deliveries)
-- `github-issues-enabled` (Phase 11 GitHub Connect, Issue Export & Webhook Sync)
-- `site-structure-map-enabled` (Phase 12 Architectural Site Map & Tree Table)
-- `ai-readiness-enabled` (Phase 13 AI Search Readiness & Draft `robots.txt`)
+Eight Vercel Flags (`flags-sdk` + `@flags-sdk/vercel` with `identifyWebInspectUser` matching `user.id`, `user.name`, `user.email`):
+- **V2 Flags:** `scheduled-audits-enabled`, `github-issues-enabled`, `site-structure-map-enabled`, `ai-readiness-enabled`
+- **V3 Flags:** `ask-your-audit-enabled`, `teams-portfolios-enabled`, `branded-reporting-enabled`, `ml-predictions-enabled` (strictly `off` until consented real data clears Phase 18 gate and beats held-out baselines)
 
 Rollout stages (confirm with project owner before advancing each stage):
 1. **Stage 1 — Owner Only (`faisulmujahith2005@gmail.com`)**: Configure Vercel Flags targeting rules on `user.name` (`is_one_of`) for owner email while default fallthrough stays `off` / `disabled`.
 2. **Stage 2 — Test Users Cohort**: Expand the targeting rule list to approved test-user emails and monitor `/status` + logs cleanly.
-3. **Stage 3 — Everyone**: Update fallthrough variant to `on` / `enabled` on production; verify V1 and V2 health checks stay green.
-4. **Emergency Kill Switch**: Flip any individual Vercel Flag off in dashboard/CLI (no redeploy required) or set `SCHEDULED_AUDITS_ENABLED=false` / `GITHUB_ISSUES_ENABLED=false` / `SITE_STRUCTURE_MAP_ENABLED=false` / `AI_READINESS_ENABLED=false`.
+3. **Stage 3 — Everyone**: Update fallthrough variant to `on` / `enabled` on production; verify V1, V2, and V3 health checks stay green.
+4. **Emergency Kill Switch**: Flip any individual Vercel Flag off in dashboard/CLI (no redeploy required) or override via env (`ASK_YOUR_AUDIT_ENABLED=false`, `TEAMS_PORTFOLIOS_ENABLED=false`, `BRANDED_REPORTING_ENABLED=false`, `ML_PREDICTIONS_ENABLED=false`).
 
 ## 4. Release & Promotion Workflow (GitHub -> CI -> Vercel)
 
@@ -65,10 +64,10 @@ Rollout stages (confirm with project owner before advancing each stage):
    vercel promote <new-healthy-prod-deployment-url> --project webinspect-ai --scope projects-f4ef
    ```
 
-### B. Full Schema Rollback (`supabase/rollbacks/rollback_v2_to_v1.sql`)
-Only run if you explicitly need to remove Version 2 tables/columns after confirming zero needed V2 records remain:
-1. Disable all 4 V2 feature flags first (`Stage 0` / off).
-2. Execute `supabase/rollbacks/rollback_v2_to_v1.sql` inside a verified DB transaction (dry-run tested via `tests/phase14-harden-release.test.ts` + Supabase transaction check).
+### B. Full Schema Rollback (`rollback_v3_to_v2.sql` & `rollback_v2_to_v1.sql`)
+Only run after disabling affected feature flags (`off`) and verifying zero required records remain:
+1. **V3 -> V2 Rollback:** Execute [rollback_v3_to_v2.sql](file:///d:/My%20Project/WebInspect%20AI/supabase/rollbacks/rollback_v3_to_v2.sql) inside a verified Postgres transaction to drop Phases 15–19 additions (`audit_enquiries`, organizations/folders/tasks, branded reporting/approvals/portals, ML consent/dataset/registry, V3 policies/indexes) while restoring V2 owner-only RLS policies and preserving V1+V2 audits/schedules/GitHub links.
+2. **V2 -> V1 Rollback:** Execute [rollback_v2_to_v1.sql](file:///d:/My%20Project/WebInspect%20AI/supabase/rollbacks/rollback_v2_to_v1.sql) inside a verified Postgres transaction if reverting all V2 schedules, alert channels, GitHub integrations, site map, and AI readiness columns back to V1.
 
 ## 6. Domain Checklist (Ask Before Buying)
 
@@ -86,3 +85,6 @@ Only run if you explicitly need to remove Version 2 tables/columns after confirm
 | `MISSED_SCHEDULES_HIGH` | `>= 2` missed/failed runs or `> 0` overdue >30m / auto-paused | Check `vercel.json` `scheduled-audits-dispatcher`, queue consumer `/api/queues/scheduled-audits`, and schedule failure reasons |
 | `DELIVERY_FAILURE_RATE_HIGH` | `>= 25%` failed out of `>= 2` deliveries (24h) | Check `RESEND_API_KEY`, webhook TLS targets / SSRF blocks, Slack/Discord `@vercel/connect` credentials in `/api/queues/alert-deliveries` |
 | `GITHUB_EXPORT_ERROR_RATE` | `>= 3` export or webhook errors (24h) | Check GitHub API rate-limit resets, revoked OAuth tokens (`401`/`403`), missing repos (`404`), and `GITHUB_WEBHOOK_SECRET` |
+| `AI_QUALITY_DEGRADATION` | Unhelpful feedback `>= 40%` (`>= 5` ratings) or fallback `>= 50%` | Check AI Gateway status, prompt-injection reject logs, and `VERCEL_OIDC_TOKEN` / `AI_GATEWAY_API_KEY` validity |
+| `ML_MODEL_DRIFT_HIGH` | Active model `drift_status = 'drifted'` or `drift_psi >= 0.25` | Flip `ml-predictions-enabled` off in Vercel Flags (`kill_switch_engaged = true`), audit held-out feature shifts, keep deterministic Site Core intact |
+| `COST_QUOTA_PRESSURE` | Combined AI spend `>= $3.75` or `>= 3` orgs at `>= 80%` monthly quota | Verify per-user/org daily & monthly quotas, review cache hit rates on `ai_explanations` & `audit_enquiries` |

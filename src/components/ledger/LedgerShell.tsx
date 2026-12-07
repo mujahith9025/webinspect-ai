@@ -199,7 +199,7 @@ export function LedgerShell({
 
         <main
           id="ledger-main"
-          className="flex-1 min-w-0 px-4 sm:px-6 lg:px-10 py-8 space-y-10"
+          className="flex-1 min-w-0 min-h-[100dvh] px-4 sm:px-6 lg:px-10 py-8 space-y-10"
         >
           {children}
         </main>

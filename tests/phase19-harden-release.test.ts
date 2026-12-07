@@ -537,7 +537,7 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
       expect(academicReport).toContain("Honest Empirical ML Data Gate");
     });
 
-    it("returns Version 3 metadata in /api/health snapshot and handles Flags discovery without throwing", async () => {
+    it("returns Version 3 metadata in /api/health snapshot, static Flags definitions without BundledSource lookup, and public SEO manifests", async () => {
       const { getSystemHealthSnapshot } = await import("@/lib/env");
       const snap = getSystemHealthSnapshot();
       expect(snap.version).toBe("v3.0.0");
@@ -547,9 +547,26 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
         path.resolve(process.cwd(), "src/app/.well-known/vercel/flags/route.ts"),
         "utf8"
       );
-      expect(flagsRouteSource).toContain("getProviderData");
-      expect(flagsRouteSource).toContain("catch");
+      expect(flagsRouteSource).toContain("resolveVercelProjectId");
       expect(flagsRouteSource).toContain("declaredInCode: true");
+      expect(flagsRouteSource).not.toContain("@flags-sdk/vercel");
+
+      const [{ default: robots }, { default: sitemap }] = await Promise.all([
+        import("@/app/robots"),
+        import("@/app/sitemap"),
+      ]);
+      const robotsManifest = robots();
+      expect(robotsManifest.sitemap).toMatch(/\/sitemap\.xml$/);
+      const firstRule = Array.isArray(robotsManifest.rules)
+        ? robotsManifest.rules[0]
+        : robotsManifest.rules;
+      expect(firstRule?.disallow).toEqual(
+        expect.arrayContaining(["/r/", "/reports", "/api/"])
+      );
+
+      const sitemapEntries = sitemap();
+      expect(sitemapEntries.length).toBeGreaterThanOrEqual(8);
+      expect(sitemapEntries[0]?.url).toBe("https://webinspect-ai.vercel.app/");
     });
   });
 });

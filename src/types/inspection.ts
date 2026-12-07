@@ -190,6 +190,7 @@ export interface ServiceReadinessItem {
 
 export interface SystemHealthSnapshot {
   service: "webinspect-ai";
+  version?: string;
   phase: "phase-0-foundation" | "phase-1-design-system" | "phase-2-foundation-data";
   runtime: "nodejs";
   checkedAt: string;

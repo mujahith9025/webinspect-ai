@@ -21,7 +21,7 @@ import {
 } from "@/lib/observability/telemetry";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 const StepInputSchema = z.object({
   batchSize: z.number().int().min(1).max(5).optional(),
@@ -113,6 +113,8 @@ export async function POST(
         auditId,
         workerId: `api-${crypto.randomUUID()}`,
         batchSize,
+        leaseSeconds: 150,
+        softTimeBudgetMs: 45_000,
         collectRenderedTelemetry: true,
         runAnalyzers: true,
       })

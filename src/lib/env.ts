@@ -138,7 +138,7 @@ export function getSystemHealthSnapshot(): SystemHealthSnapshot {
       state: hasAiGateway ? "configured" : "not_measured",
       detail: hasAiGateway
         ? "AI Gateway OIDC or API key credential detected."
-        : "Not measured — AI Gateway credential not present in local environment.",
+        : `Not measured — AI Gateway credential not configured (${envName}).`,
     },
     {
       id: "pagespeed-api",
@@ -152,6 +152,7 @@ export function getSystemHealthSnapshot(): SystemHealthSnapshot {
 
   return {
     service: "webinspect-ai",
+    version: "v3.0.0",
     phase: "phase-2-foundation-data",
     runtime: "nodejs",
     checkedAt: new Date().toISOString(),

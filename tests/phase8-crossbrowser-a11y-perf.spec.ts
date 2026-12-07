@@ -98,6 +98,7 @@ test.describe("Phase 8 Cross-Browser Responsive, Accessibility, Zoom 200%, Reduc
 
   test("passes WCAG 2.2 AA accessibility & semantic landmarks across key screens", async ({
     page,
+    browserName,
   }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -107,6 +108,7 @@ test.describe("Phase 8 Cross-Browser Responsive, Accessibility, Zoom 200%, Reduc
       await expect(page.locator("h1:visible").first()).toBeVisible();
 
       const axe = await new AxeBuilder({ page })
+        .setLegacyMode(browserName === "firefox")
         .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
         .analyze();
       expect(axe.violations, `Axe violations on ${route}`).toEqual([]);

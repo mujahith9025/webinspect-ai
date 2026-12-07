@@ -51,6 +51,8 @@ export interface RunCrawlStepOptions {
   runAnalyzers?: boolean;
   /** Optional Phase 5 PageSpeed Insights overrides (timeouts, mock fetchFn, etc.). */
   performanceOptions?: PerformanceRunOptions;
+  /** Optional soft wall-clock budget (ms) before yielding cleanly mid-crawl for Fluid Compute checkpoints. */
+  softTimeBudgetMs?: number;
 }
 
 export interface RunCrawlToCompletionOptions extends RunCrawlStepOptions {
@@ -490,7 +492,9 @@ export async function runCrawlStep(
     collectRenderedTelemetry = false,
     runAnalyzers = typeof store.upsertFindings === "function",
     performanceOptions,
+    softTimeBudgetMs,
   } = options;
+  const stepStartedAtMs = Date.now();
 
   const existingAudit = await store.getAudit(auditId);
   if (!existingAudit) {
@@ -904,12 +908,22 @@ export async function runCrawlStep(
     );
     const waitHostTurn = createPerHostLimiter(effectiveDelayMs);
     const visitedSet = new Set<string>(checkpoint.visited);
+    let yieldedByBudget = false;
 
     while (
       pagesProcessedInBatch < batchSize &&
       checkpoint.queue.length > 0 &&
       visitedSet.size < effectiveLimits.maxPages
     ) {
+      if (
+        pagesProcessedInBatch > 0 &&
+        typeof softTimeBudgetMs === "number" &&
+        softTimeBudgetMs > 0 &&
+        Date.now() - stepStartedAtMs >= softTimeBudgetMs
+      ) {
+        yieldedByBudget = true;
+        break;
+      }
       // Check cancel_requested_at before each URL in batch
       const latestAudit = await store.getAudit(auditId);
       if (latestAudit?.cancel_requested_at) {
@@ -1266,7 +1280,8 @@ export async function runCrawlStep(
     }
 
     const crawlDone =
-      checkpoint.queue.length === 0 || visitedSet.size >= effectiveLimits.maxPages;
+      !yieldedByBudget &&
+      (checkpoint.queue.length === 0 || visitedSet.size >= effectiveLimits.maxPages);
 
     if (!crawlDone) {
       await store.releaseLease(auditId, workerId, {

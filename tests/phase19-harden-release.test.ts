@@ -536,5 +536,20 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
       expect(academicReport).toContain("Weighted Health Score Formalism");
       expect(academicReport).toContain("Honest Empirical ML Data Gate");
     });
+
+    it("returns Version 3 metadata in /api/health snapshot and handles Flags discovery without throwing", async () => {
+      const { getSystemHealthSnapshot } = await import("@/lib/env");
+      const snap = getSystemHealthSnapshot();
+      expect(snap.version).toBe("v3.0.0");
+      expect(snap.phase).toBe("phase-2-foundation-data");
+
+      const flagsRouteSource = readFileSync(
+        path.resolve(process.cwd(), "src/app/.well-known/vercel/flags/route.ts"),
+        "utf8"
+      );
+      expect(flagsRouteSource).toContain("getProviderData");
+      expect(flagsRouteSource).toContain("catch");
+      expect(flagsRouteSource).toContain("declaredInCode: true");
+    });
   });
 });

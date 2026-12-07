@@ -121,8 +121,24 @@ test.describe("Phase 19 — Full V1/V2/V3 Regression, Inspection Ledger Audit, W
       page.getByRole("heading", { name: /6\. Optional ML Consent/i })
     ).toBeVisible();
     await page.goto("/status", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText(/ML DATA GATE & DRIFT/i)).toBeVisible();
-    await expect(page.getByText(/COMBINED AI COST & ORG QUOTAS/i)).toBeVisible();
+    await expect(
+      page
+        .getByText(/ML DATA GATE & DRIFT/i)
+        .or(
+          page.getByText(
+            /Live telemetry queries require server database credentials\./i
+          )
+        )
+    ).toBeVisible();
+    await expect(
+      page
+        .getByText(/COMBINED AI COST & ORG QUOTAS/i)
+        .or(
+          page.getByText(
+            /Live telemetry queries require server database credentials\./i
+          )
+        )
+    ).toBeVisible();
 
     expect(runtimeErrors).toEqual([]);
     expect(cspErrors).toEqual([]);

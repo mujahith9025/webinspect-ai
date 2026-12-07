@@ -210,14 +210,15 @@ test.describe("Phase 6 Inspection Workspace — Full E2E Flow, Memory & Accessib
       await expect(page.getByText(/SIX CATEGORY LEDGER LINES/i)).toBeVisible();
       await expect(page.getByRole("button", { name: /Re-run Audit/i })).toBeVisible();
 
-      // Test Simple vs Developer view toggle + Keyboard Command Search (Ctrl+K)
+      // Test Simple (default) vs Developer view toggle + Keyboard Command Search (Ctrl+K)
       const viewBtn = page.getByRole("button", {
         name: /Switch workspace view mode/i,
       });
-      await viewBtn.click();
       await expect(viewBtn).toHaveText(/Simple View/i);
       await viewBtn.click();
       await expect(viewBtn).toHaveText(/Dev View/i);
+      await viewBtn.click();
+      await expect(viewBtn).toHaveText(/Simple View/i);
 
       await page.keyboard.press("Control+k");
       await expect(

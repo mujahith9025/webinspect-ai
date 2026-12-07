@@ -567,6 +567,15 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
       const sitemapEntries = sitemap();
       expect(sitemapEntries.length).toBeGreaterThanOrEqual(8);
       expect(sitemapEntries[0]?.url).toBe("https://webinspect-ai.vercel.app/");
+
+      const workspaceProviderSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/workspace/WorkspaceProvider.tsx"),
+        "utf8"
+      );
+      expect(workspaceProviderSource).toContain('viewMode: "simple"');
+      expect(workspaceProviderSource).toContain(
+        'function getViewModeServerSnapshot(): WorkspaceViewMode {\n  return "simple";'
+      );
     });
   });
 });

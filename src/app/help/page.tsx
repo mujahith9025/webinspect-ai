@@ -72,8 +72,10 @@ export default function HelpPage() {
             <Link href="/issues" className="underline text-[var(--ink)]">
               Issues
             </Link>
-            , switch between <strong>Simple View</strong> and{" "}
-            <strong>Developer View</strong> (DOM selectors + raw headers) or press{" "}
+            , <strong>Simple View</strong> is on by default for clear plain-English
+            guidance. Switch to <strong>Dev View</strong> anytime in the top bar (or
+            press <kbd className="border px-1.5 py-0.5 font-mono-ledger text-xs">V</kbd>
+            ) to reveal CSS selectors, code patches, and raw headers, or press{" "}
             <kbd className="border px-1.5 py-0.5 font-mono-ledger text-xs">⌘K</kbd> /{" "}
             <kbd className="border px-1.5 py-0.5 font-mono-ledger text-xs">Ctrl+K</kbd>{" "}
             to jump directly to any sheet or rule. After deploying a fix, click{" "}

@@ -34,7 +34,7 @@ interface WorkspaceContextValue {
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue>({
-  viewMode: "developer",
+  viewMode: "simple",
   setViewMode: () => {},
   toggleViewMode: () => {},
   commandOpen: false,
@@ -69,14 +69,14 @@ function subscribeViewMode(callback: () => void): () => void {
 function getViewModeSnapshot(): WorkspaceViewMode {
   try {
     const stored = window.localStorage.getItem("webinspect-view-mode");
-    return stored === "simple" || stored === "developer" ? stored : "developer";
+    return stored === "simple" || stored === "developer" ? stored : "simple";
   } catch {
-    return "developer";
+    return "simple";
   }
 }
 
 function getViewModeServerSnapshot(): WorkspaceViewMode {
-  return "developer";
+  return "simple";
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
@@ -272,8 +272,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       {
         id: "act-toggle-view",
         group: "Action",
-        title: `Switch to ${viewMode === "developer" ? "Simple View (Beginners)" : "Developer View (Selectors & Headers)"}`,
-        subtitle: `Currently in ${viewMode === "developer" ? "Developer" : "Simple"} mode`,
+        title: `Switch to ${viewMode === "developer" ? "Simple View (Plain English)" : "Dev View (Selectors & Code)"}`,
+        subtitle: `Currently in ${viewMode === "developer" ? "Dev View (technical details visible)" : "Simple View (plain-English guidance)"}`,
         shortcut: "V",
         run: closeAnd(() => toggleViewMode()),
       },

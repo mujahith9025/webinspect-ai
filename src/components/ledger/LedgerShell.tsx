@@ -112,6 +112,11 @@ export function LedgerShell({
               type="button"
               onClick={toggleViewMode}
               aria-pressed={viewMode === "developer"}
+              title={
+                viewMode === "simple"
+                  ? "Plain-English view active — click or press V to show CSS selectors and code patches"
+                  : "Technical Dev View active — click or press V for plain-English view"
+              }
               className="min-h-[38px] px-2.5 border border-[var(--rule)] hover:border-[var(--ink)] rounded-[2px] font-mono-ledger text-xs uppercase bg-[var(--paper)] hover:bg-[var(--paper-elevated)] cursor-pointer"
             >
               <span>{viewMode === "developer" ? "Dev View" : "Simple View"}</span>

@@ -38,7 +38,7 @@ export function FindingDetailClient({
   initialComments: FindingCommentRecord[];
   githubIssuesEnabled?: boolean;
 }) {
-  const { viewMode } = useWorkspaceView();
+  const { viewMode, setViewMode } = useWorkspaceView();
   const [occurrences, setOccurrences] = useState<Finding[]>(initialOccurrences);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [comments, setComments] = useState<FindingCommentRecord[]>(initialComments);
@@ -320,9 +320,18 @@ export function FindingDetailClient({
             />
           ) : (
             <section className="border bg-[var(--paper)] p-4 rounded-[2px] space-y-2">
-              <p className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-                PLAIN-LANGUAGE EVIDENCE ON {routePath}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                  PLAIN-LANGUAGE EVIDENCE ON {routePath}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("developer")}
+                  className="font-mono-ledger text-[11px] underline underline-offset-4 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  Show code &amp; CSS selector
+                </button>
+              </div>
               <p className="text-sm text-[var(--ink)]">{active.evidence}</p>
             </section>
           )}

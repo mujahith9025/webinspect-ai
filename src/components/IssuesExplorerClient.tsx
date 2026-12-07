@@ -53,7 +53,7 @@ export function IssuesExplorerClient({
   initialFilters?: InitialExplorerFilters;
   githubIssuesEnabled?: boolean;
 }) {
-  const { viewMode } = useWorkspaceView();
+  const { viewMode, setViewMode } = useWorkspaceView();
   const [statusOverrides, setStatusOverrides] = useState<
     Record<string, { status: FindingResolutionStatus; statusReason: string | null }>
   >({});
@@ -482,6 +482,17 @@ export function IssuesExplorerClient({
             <span className="text-[var(--ink-muted)] tabular-nums">
               Showing {filtered.length} of {findings.length}
             </span>
+            <button
+              type="button"
+              onClick={() =>
+                setViewMode(viewMode === "simple" ? "developer" : "simple")
+              }
+              className="underline underline-offset-4 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              {viewMode === "simple"
+                ? "Show CSS selectors & code"
+                : "Hide technical selectors"}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -623,10 +634,16 @@ export function IssuesExplorerClient({
                             }}
                           />
                         </th>
-                        <th className="p-2.5">Rule</th>
+                        <th className="p-2.5">
+                          {viewMode === "simple" ? "Issue" : "Rule"}
+                        </th>
                         <th className="p-2.5">Severity</th>
                         <th className="p-2.5">Status</th>
-                        <th className="p-2.5">Route / Summary</th>
+                        <th className="p-2.5">
+                          {viewMode === "simple"
+                            ? "Page & What Happened"
+                            : "Route / Summary"}
+                        </th>
                         {viewMode === "developer" && (
                           <th className="p-2.5">Selector</th>
                         )}
@@ -818,7 +835,11 @@ export function IssuesExplorerClient({
               )}
 
               <MarginNote
-                label={`MARGIN NOTE // ${active.ruleId}`}
+                label={
+                  viewMode === "simple"
+                    ? `HOW TO FIX // ${active.ruleId}`
+                    : `MARGIN NOTE // ${active.ruleId}`
+                }
                 title={`${active.category.toUpperCase()} · ${active.effort.toUpperCase()} EFFORT`}
                 whyItMatters={active.whyItMatters}
                 howToFix={active.howToFix}

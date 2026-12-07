@@ -63,7 +63,7 @@ export function PageDetailClient({
   auditId: string | null;
   isSample: boolean;
 }) {
-  const { viewMode } = useWorkspaceView();
+  const { viewMode, setViewMode } = useWorkspaceView();
   const [drawerFinding, setDrawerFinding] = useState<Finding | null>(null);
   const headings = normalizeHeadings(page.headings);
   const auditQuery = auditId ? `?auditId=${encodeURIComponent(auditId)}` : "";
@@ -538,7 +538,16 @@ export function PageDetailClient({
                         evidence={finding.evidence}
                       />
                     ) : (
-                      <p className="text-sm text-[var(--ink)]">{finding.evidence}</p>
+                      <div className="space-y-1.5">
+                        <p className="text-sm text-[var(--ink)]">{finding.evidence}</p>
+                        <button
+                          type="button"
+                          onClick={() => setViewMode("developer")}
+                          className="font-mono-ledger text-[11px] underline underline-offset-4 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                        >
+                          Show CSS selector &amp; markup snippet
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}

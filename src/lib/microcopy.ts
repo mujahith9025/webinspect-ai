@@ -24,90 +24,91 @@ export interface MicrocopyNotice {
 export const LEDGER_ERRORS: Record<ErrorCode, MicrocopyNotice> = {
   URL_REQUIRED: {
     code: "URL_REQUIRED",
-    happened: "No website URL was entered.",
-    nextAction: "Enter a public http:// or https:// website URL to inspect.",
+    happened: "Enter a website address first.",
+    nextAction:
+      "Type or paste a public website address (for example, https://example.com).",
   },
   UNSUPPORTED_SCHEME: {
     code: "UNSUPPORTED_SCHEME",
-    happened: "Only http:// and https:// web addresses can be inspected.",
-    nextAction: "Remove ftp://, file://, or javascript: and enter a standard web URL.",
+    happened: "Only standard web addresses (http:// or https://) can be checked.",
+    nextAction:
+      "Remove ftp://, file://, or javascript: and enter a normal website link.",
   },
   TARGET_BLOCKED_SSRF: {
     code: "TARGET_BLOCKED_SSRF",
     happened: "This address points to a local, private, or reserved network host.",
     nextAction:
-      "Enter a publicly reachable domain name (for example, https://example.com).",
+      "Only public websites on the open internet can be checked (for example, https://example.com).",
   },
   INVALID_URL_SYNTAX: {
     code: "INVALID_URL_SYNTAX",
     happened: "The URL syntax could not be parsed as a public domain.",
     nextAction:
-      "Check for typos in the host name (e.g., https://example.com) and try again.",
+      "Check for typos in the domain name (for example, https://example.com) and try again.",
   },
   TARGET_UNREACHABLE: {
     code: "TARGET_UNREACHABLE",
-    happened: "The target host did not answer within the request timeout.",
-    nextAction: "Confirm the URL loads in a browser, then run the inspection again.",
+    happened: "That website did not respond within the timeout window.",
+    nextAction: "Make sure the page opens normally in your browser, then check again.",
   },
   CRAWL_DISALLOWED: {
     code: "CRAWL_DISALLOWED",
-    happened: "The target disallowed automated crawling via robots.txt or HTTP 403.",
+    happened: "This website blocked automated reading via robots.txt or access rules.",
     nextAction:
-      "Uninspected routes remain marked Not measured; inspect public routes or permit WebInspectAI.",
+      "Blocked pages remain marked Not measured; check another page or permit WebInspectAI.",
   },
   PSI_NOT_MEASURED: {
     code: "PSI_NOT_MEASURED",
-    happened: "PageSpeed Insights telemetry could not be retrieved.",
+    happened: "Speed measurements could not be retrieved right now.",
     nextAction:
-      "Performance is recorded as Not measured; wait a few minutes and retry.",
+      "Performance stays marked Not measured rather than estimated; try again in a few minutes.",
   },
   SANDBOX_NOT_MEASURED: {
     code: "SANDBOX_NOT_MEASURED",
     happened:
-      "Browser rendering quota is paused, so rendered DOM checks could not run.",
+      "Interactive browser checks were paused due to high load, so rendered checks were skipped.",
     nextAction:
-      "Static HTML checks completed; browser-dependent rules stay marked Not measured.",
+      "Basic page checks finished cleanly; browser-dependent checks stay marked Not measured.",
   },
   AI_SYNTHESIS_NOT_MEASURED: {
     code: "AI_SYNTHESIS_NOT_MEASURED",
-    happened: "AI explanation synthesis is unavailable or hit a credit/rate limit.",
+    happened: "AI summary help is temporarily unavailable or hit a usage cap.",
     nextAction:
-      "Deterministic scores and rule instructions remain intact; click Retry AI Synthesis later.",
+      "Your health scores and plain-English fix steps are still complete. Click Retry AI Synthesis later.",
   },
   RATE_LIMIT_REACHED: {
     code: "RATE_LIMIT_REACHED",
-    happened: "You reached the inspection rate cap (1 active run or 10 runs per hour).",
-    nextAction: "Wait for the active inspection to finish before starting a new run.",
+    happened: "You reached the check rate cap (1 active check or 10 checks per hour).",
+    nextAction: "Wait for the current check to finish before starting a new one.",
   },
   AUTH_REQUIRED: {
     code: "AUTH_REQUIRED",
     happened:
-      "Saving history, comparing runs, and creating share links require an account session.",
+      "Sign in to save your check history, compare progress over time, and share private links.",
     nextAction:
-      "Sign in with your email on /sign-in, or continue reading the public sample ledger.",
+      "Sign in with your email on /sign-in, or continue reading the example report.",
   },
   SAVE_FAILED: {
     code: "SAVE_FAILED",
-    happened: "Changes could not be saved to Supabase.",
-    nextAction: "Keep this ledger sheet open and click Retry Save in a few seconds.",
+    happened: "Your changes could not be saved just yet.",
+    nextAction: "Keep this page open and click Retry Save in a few seconds.",
   },
   NOT_FOUND: {
     code: "NOT_FOUND",
-    happened: "No ledger sheet or inspection run exists at this address.",
-    nextAction: "Return to the Intake Ledger (/) or open /design to browse components.",
+    happened: "No report or check exists at this address.",
+    nextAction: "Return to the home page (/) to start a new check, or browse /design.",
   },
 };
 
 export const LEDGER_STATE_COPY = {
-  sampleStamp: "SAMPLE REPORT — ILLUSTRATIVE FIXTURE (NOT A LIVE CRAWL)",
-  samplePreviewBanner:
-    "PHASE 1 DESIGN PREVIEW — ILLUSTRATIVE SAMPLE DATASET (LIVE CRAWL ENGINE ARRIVES IN PHASE 2)",
+  sampleStamp: "EXAMPLE REPORT — SAMPLE WEBSITE (NOT A LIVE CHECK)",
+  samplePreviewBanner: "SAMPLE PREVIEW — EXAMPLE WEBSITE DATA",
   notMeasuredLabel: "NOT MEASURED",
   emptyIdle:
-    "No inspection run selected — enter a public URL or inspect the clearly labelled SAMPLE report.",
-  loadingLedger: "Loading ledger sheet...",
+    "No website selected yet — enter a public website link or browse the example report.",
+  loadingLedger: "Loading website report...",
   partialRun:
-    "Partial inspection complete — unexecuted layers remain marked Not measured.",
+    "Partial check complete — any skipped checks stay clearly marked Not measured.",
 } as const;
 
 export function validatePublicUrlInput(

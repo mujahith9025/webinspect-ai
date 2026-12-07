@@ -25,8 +25,8 @@ export default function HomePage() {
                 Inspect every page. Prove every fix.
               </h1>
               <p className="mt-2.5 text-sm sm:text-base text-[var(--ink-muted)] max-w-[60ch]">
-                Deterministic checks for SEO, performance, accessibility, links, images,
-                and content — with selector evidence and plain-language fix drafts.
+                See what is slowing your website down or hurting search visibility —
+                with exact page proof and clear, plain-English steps anyone can follow.
               </p>
             </div>
 

@@ -77,7 +77,7 @@ export function OverviewWorkspaceClient({
   askYourAuditEnabled?: boolean;
 }) {
   const router = useRouter();
-  const { viewMode } = useWorkspaceView();
+  const { viewMode, setViewMode } = useWorkspaceView();
   const [selectedRuleId, setSelectedRuleId] = useState<string>(
     run.findings[0]?.ruleId ?? ""
   );
@@ -178,27 +178,35 @@ export function OverviewWorkspaceClient({
   const CATEGORY_COLUMNS: LedgerColumn<CategoryOverviewRow>[] = [
     {
       key: "layer",
-      header: "Layer",
+      header: viewMode === "simple" ? "Area" : "Layer",
       render: (row) => {
         const spec = SITE_CORE_LAYERS.find((s) => s.category === row.category);
         return (
           <div className="space-y-0.5">
-            <span className="font-mono-ledger text-xs text-[var(--ink-muted)] mr-2">
-              {spec?.code}
-            </span>
+            {viewMode === "developer" && (
+              <span className="font-mono-ledger text-xs text-[var(--ink-muted)] mr-2">
+                {spec?.code}
+              </span>
+            )}
             <span className="font-medium">{row.label}</span>
           </div>
         );
       },
     },
-    {
-      key: "weight",
-      header: "Wt",
-      align: "right",
-      render: (row) => (
-        <span className="font-mono-ledger text-xs tabular-nums">{row.weight}%</span>
-      ),
-    },
+    ...(viewMode === "developer"
+      ? [
+          {
+            key: "weight",
+            header: "Wt",
+            align: "right" as const,
+            render: (row: CategoryOverviewRow) => (
+              <span className="font-mono-ledger text-xs tabular-nums">
+                {row.weight}%
+              </span>
+            ),
+          },
+        ]
+      : []),
     {
       key: "score",
       header: "Score",
@@ -249,13 +257,28 @@ export function OverviewWorkspaceClient({
     },
     {
       key: "findings",
-      header: "Counts",
-      render: (row) => (
-        <span className="font-mono-ledger text-xs text-[var(--ink-muted)] tabular-nums">
-          C {row.findingCounts.critical} · H {row.findingCounts.high} · M{" "}
-          {row.findingCounts.medium}
-        </span>
-      ),
+      header: viewMode === "simple" ? "Issues Found" : "Counts",
+      render: (row) => {
+        if (viewMode === "simple") {
+          const urgent = row.findingCounts.critical + row.findingCounts.high;
+          const total = urgent + row.findingCounts.medium + row.findingCounts.low;
+          return (
+            <span className="font-mono-ledger text-xs text-[var(--ink-muted)] tabular-nums">
+              {total === 0
+                ? "All clear"
+                : urgent > 0
+                  ? `${urgent} priority · ${total} total`
+                  : `${total} to review`}
+            </span>
+          );
+        }
+        return (
+          <span className="font-mono-ledger text-xs text-[var(--ink-muted)] tabular-nums">
+            C {row.findingCounts.critical} · H {row.findingCounts.high} · M{" "}
+            {row.findingCounts.medium}
+          </span>
+        );
+      },
     },
   ];
 
@@ -286,9 +309,18 @@ export function OverviewWorkspaceClient({
           </h1>
           <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
             {viewMode === "simple"
-              ? "Summary ledger highlighting your site health score, top five fixes to tackle first, and page coverage."
+              ? "Plain-English summary highlighting your site health score, top five fixes to tackle first, and page coverage."
               : "Weighted composite inspection across SEO (25%), Performance (25%), Accessibility (20%), Links (10%), Images (10%), and Content (10%)."}
           </p>
+          <button
+            type="button"
+            onClick={() => setViewMode(viewMode === "simple" ? "developer" : "simple")}
+            className="mt-2 font-mono-ledger text-[11px] underline underline-offset-4 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+          >
+            {viewMode === "simple"
+              ? "Simple View active — show technical weights, selectors & code"
+              : "Dev View active — switch to Simple View (plain English)"}
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -345,11 +377,13 @@ export function OverviewWorkspaceClient({
       {/* Audit Facts Strip */}
       <section
         aria-label="Audit facts and runtime metadata"
-        className="border bg-[var(--paper-elevated)] px-4 py-3 rounded-[2px] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 font-mono-ledger text-xs tabular-nums"
+        className={`border bg-[var(--paper-elevated)] px-4 py-3 rounded-[2px] grid grid-cols-2 ${
+          viewMode === "developer" ? "sm:grid-cols-3 lg:grid-cols-6" : "sm:grid-cols-3"
+        } gap-3 font-mono-ledger text-xs tabular-nums`}
       >
         <div>
           <span className="block text-[10px] uppercase text-[var(--ink-muted)]">
-            Pages Crawled
+            {viewMode === "simple" ? "Pages Checked" : "Pages Crawled"}
           </span>
           <span className="font-semibold">
             {audit?.pages_crawled ?? run.pages.length} / {audit?.max_pages ?? 50}
@@ -357,35 +391,41 @@ export function OverviewWorkspaceClient({
         </div>
         <div>
           <span className="block text-[10px] uppercase text-[var(--ink-muted)]">
-            Crawl Duration
+            {viewMode === "simple" ? "Check Time" : "Crawl Duration"}
           </span>
           <span className="font-semibold">
             {formatDuration(run.startedAt, run.completedAt)}
           </span>
         </div>
+        {viewMode === "developer" && (
+          <>
+            <div>
+              <span className="block text-[10px] uppercase text-[var(--ink-muted)]">
+                Depth Limit
+              </span>
+              <span className="font-semibold">Depth {audit?.max_depth ?? 5}</span>
+            </div>
+            <div>
+              <span className="block text-[10px] uppercase text-[var(--ink-muted)]">
+                Scoring Engine
+              </span>
+              <span className="font-semibold">
+                {audit?.scoring_version ?? "ledger-v1.1.0"}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[10px] uppercase text-[var(--ink-muted)]">
+                Lighthouse
+              </span>
+              <span className="font-semibold">
+                {audit?.lighthouse_version ?? "psi-v5"}
+              </span>
+            </div>
+          </>
+        )}
         <div>
           <span className="block text-[10px] uppercase text-[var(--ink-muted)]">
-            Depth Limit
-          </span>
-          <span className="font-semibold">Depth {audit?.max_depth ?? 5}</span>
-        </div>
-        <div>
-          <span className="block text-[10px] uppercase text-[var(--ink-muted)]">
-            Scoring Engine
-          </span>
-          <span className="font-semibold">
-            {audit?.scoring_version ?? "ledger-v1.1.0"}
-          </span>
-        </div>
-        <div>
-          <span className="block text-[10px] uppercase text-[var(--ink-muted)]">
-            Lighthouse
-          </span>
-          <span className="font-semibold">{audit?.lighthouse_version ?? "psi-v5"}</span>
-        </div>
-        <div>
-          <span className="block text-[10px] uppercase text-[var(--ink-muted)]">
-            Resolution
+            {viewMode === "simple" ? "Fix Progress" : "Resolution"}
           </span>
           <span className="font-semibold">
             {openCount} open · {fixedCount} fixed
@@ -568,8 +608,16 @@ export function OverviewWorkspaceClient({
                 />
               )}
               <MarginNote
-                label={`MARGIN NOTE // ${activeFinding.ruleId}`}
-                title={`${activeFinding.category.toUpperCase()} · ${activeFinding.effort.toUpperCase()} EFFORT`}
+                label={
+                  viewMode === "simple"
+                    ? "PLAIN-ENGLISH GUIDANCE"
+                    : `MARGIN NOTE // ${activeFinding.ruleId}`
+                }
+                title={
+                  viewMode === "simple"
+                    ? `${activeFinding.category.toUpperCase()} · ${activeFinding.effort} effort`
+                    : `${activeFinding.category.toUpperCase()} · ${activeFinding.effort.toUpperCase()} EFFORT`
+                }
                 whyItMatters={activeFinding.whyItMatters}
                 howToFix={activeFinding.howToFix}
                 codePatch={

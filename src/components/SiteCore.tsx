@@ -2,6 +2,7 @@
 
 import { useId, useState, type KeyboardEvent } from "react";
 import { NotMeasuredBadge } from "@/components/ledger/LedgerPrimitives";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 import {
   SITE_CORE_LAYERS,
   type CategoryScore,
@@ -26,6 +27,7 @@ export function SiteCore({
   title = "Weighted Six-Layer Health Core",
 }: SiteCoreProps) {
   const uid = useId().replace(/:/g, "");
+  const { viewMode } = useWorkspaceView();
   const [activeCategory, setActiveCategory] = useState<InspectionCategory>("seo");
   const [showTextAlt, setShowTextAlt] = useState(false);
 
@@ -81,7 +83,9 @@ export function SiteCore({
       <div className="flex flex-wrap items-baseline justify-between gap-4 pb-4 border-b">
         <div>
           <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-            02 // SITE CORE (25/25/20/10/10/10)
+            {viewMode === "simple"
+              ? "OVERALL SITE HEALTH"
+              : "02 // SITE CORE (25/25/20/10/10/10)"}
           </p>
           <h2
             id="site-core-heading"

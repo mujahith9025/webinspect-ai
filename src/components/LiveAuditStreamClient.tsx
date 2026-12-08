@@ -34,7 +34,8 @@ import type {
   AuditStatus,
   FrontierEntry,
 } from "@/features/crawler/types";
-import type { ErrorCode } from "@/lib/microcopy";
+import { LEDGER_STATE_COPY, type ErrorCode } from "@/lib/microcopy";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
   SITE_CORE_LAYERS,
@@ -167,6 +168,76 @@ const LOG_COLUMNS: LedgerColumn<AuditLogRecord>[] = [
   },
 ];
 
+interface LiveProgressStep {
+  stepNumber: string;
+  label: string;
+  state: "done" | "active" | "waiting" | "stopped";
+  detail: string;
+}
+
+function buildLiveProgressSteps(params: {
+  status: AuditStatus;
+  crawledCount: number;
+  discoveredTotal: number;
+  findingsCount: number;
+  priorityCount: number;
+}): LiveProgressStep[] {
+  const { status, crawledCount, discoveredTotal, findingsCount, priorityCount } =
+    params;
+  const isTerminalDone = status === "done" || status === "partial";
+  const isStopped = status === "failed" || status === "cancelled";
+
+  const step1State: LiveProgressStep["state"] = isStopped
+    ? "stopped"
+    : status === "analyzing" || status === "scoring" || isTerminalDone
+      ? "done"
+      : "active";
+
+  const step2State: LiveProgressStep["state"] = isStopped
+    ? crawledCount > 0
+      ? "stopped"
+      : "waiting"
+    : status === "scoring" || isTerminalDone
+      ? "done"
+      : status === "analyzing" || (status === "crawling" && crawledCount > 0)
+        ? "active"
+        : "waiting";
+
+  const step3State: LiveProgressStep["state"] = isTerminalDone
+    ? "done"
+    : isStopped
+      ? "stopped"
+      : status === "scoring"
+        ? "active"
+        : "waiting";
+
+  return [
+    {
+      stepNumber: "1",
+      label: "Finding your pages",
+      state: step1State,
+      detail: `${crawledCount} of ${Math.max(discoveredTotal, crawledCount)} page(s) visited`,
+    },
+    {
+      stepNumber: "2",
+      label: "Checking quality & speed",
+      state: step2State,
+      detail:
+        findingsCount > 0
+          ? `${priorityCount} priority fix(es) spotted (${findingsCount} total checks)`
+          : "Inspecting SEO, links, images & accessibility",
+    },
+    {
+      stepNumber: "3",
+      label: "Building your fix plan",
+      state: step3State,
+      detail: isTerminalDone
+        ? "Ready — open Summary & Fix Plan"
+        : "Preparing plain-English fix steps",
+    },
+  ];
+}
+
 export function LiveAuditStreamClient({
   initialAudit,
   initialJob,
@@ -176,6 +247,7 @@ export function LiveAuditStreamClient({
   initialScores = [],
   initialPerformanceMetrics = [],
 }: LiveAuditStreamClientProps) {
+  const { viewMode } = useWorkspaceView();
   const [audit, setAudit] = useState<AuditRecord>(initialAudit);
   const [job, setJob] = useState<AuditJobRow | null>(initialJob);
   const [pages, setPages] = useState<PersistedPageRow[]>(initialPages);
@@ -196,6 +268,7 @@ export function LiveAuditStreamClient({
   const [actionBusy, setActionBusy] = useState<"cancel" | "retry" | "step" | null>(
     null
   );
+  const [logsCollapsed, setLogsCollapsed] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const stepInFlightRef = useRef(false);
@@ -577,6 +650,33 @@ export function LiveAuditStreamClient({
     [filteredFindings]
   );
 
+  const priorityCount = useMemo(
+    () =>
+      findings.filter(
+        (f) => f.is_scored && (f.severity === "critical" || f.severity === "high")
+      ).length,
+    [findings]
+  );
+
+  const pagesPassingCount = useMemo(() => {
+    const pagesWithIssues = new Set(
+      findings.filter((f) => f.is_scored).map((f) => f.page_url)
+    );
+    return pages.filter((p) => !pagesWithIssues.has(p.url)).length;
+  }, [findings, pages]);
+
+  const progressSteps = useMemo(
+    () =>
+      buildLiveProgressSteps({
+        status: audit.status,
+        crawledCount,
+        discoveredTotal,
+        findingsCount: findings.length,
+        priorityCount,
+      }),
+    [audit.status, crawledCount, discoveredTotal, findings.length, priorityCount]
+  );
+
   const siteCoreCategories: CategoryScore[] = useMemo(() => {
     return SITE_CORE_LAYERS.map((layer) => {
       const row = scores.find((s) => s.category === layer.category);
@@ -631,7 +731,7 @@ export function LiveAuditStreamClient({
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1.5 min-w-0">
             <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-              LIVE AUDIT // {audit.id.slice(0, 8).toUpperCase()} ·{" "}
+              LIVE CHECK // {audit.id.slice(0, 8).toUpperCase()} ·{" "}
               {realtimeState === "subscribed"
                 ? "REALTIME CONNECTED"
                 : realtimeState === "connecting"
@@ -644,6 +744,15 @@ export function LiveAuditStreamClient({
             >
               {audit.target_url}
             </h1>
+            {viewMode === "simple" && (
+              <p className="text-sm text-[var(--ink-muted)] max-w-[65ch]">
+                {isActive
+                  ? "Checking your pages safely in real time. Results update here automatically — no refresh needed."
+                  : audit.status === "done"
+                    ? "Check complete. Review your plain-English Summary & Top Fixes or inspect individual pages below."
+                    : LEDGER_STATE_COPY.partialRun}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -680,15 +789,19 @@ export function LiveAuditStreamClient({
 
             <Link
               href={`/overview?auditId=${encodeURIComponent(audit.id)}`}
-              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+              className={
+                audit.status === "done"
+                  ? "ledger-btn min-h-[44px] inline-flex items-center border border-[var(--signal)] bg-[var(--signal)] text-[var(--signal-ink)] px-4 py-2 font-mono-ledger text-xs font-semibold uppercase tracking-wider hover:opacity-90"
+                  : "ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+              }
             >
-              Overview
+              {audit.status === "done" ? "View Summary & Fix Plan →" : "Overview"}
             </Link>
             <Link
               href={`/issues?auditId=${encodeURIComponent(audit.id)}`}
               className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
             >
-              Explorer
+              {viewMode === "simple" ? "Fix List" : "Explorer"}
             </Link>
             <Link
               href="/audit"
@@ -699,25 +812,80 @@ export function LiveAuditStreamClient({
           </div>
         </div>
 
-        {/* Monospace real-count stage line (strictly NO fake progress bar) */}
+        {/* Calm 3-Step Plain-Language Milestone Tracker (strictly NO fake progress bars) */}
+        <ol
+          aria-label="Website check progress milestones"
+          className="grid grid-cols-1 md:grid-cols-3 gap-3"
+        >
+          {progressSteps.map((step) => (
+            <li
+              key={step.stepNumber}
+              className={`border p-3.5 rounded-[2px] space-y-1 ${
+                step.state === "active"
+                  ? "border-[var(--signal)] bg-[var(--paper-elevated)]"
+                  : step.state === "done"
+                    ? "border-[var(--ink)] bg-[var(--paper)]"
+                    : "border-[var(--rule)] bg-[var(--paper)]"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 font-mono-ledger text-[11px] uppercase tracking-wider">
+                <span className="font-semibold">
+                  Step {step.stepNumber} · {step.label}
+                </span>
+                <span
+                  className={
+                    step.state === "active"
+                      ? "text-[var(--signal)] font-semibold"
+                      : step.state === "done"
+                        ? "text-[var(--ink)] font-semibold"
+                        : "text-[var(--ink-muted)]"
+                  }
+                >
+                  {step.state === "active"
+                    ? "IN PROGRESS"
+                    : step.state === "done"
+                      ? "DONE"
+                      : step.state === "stopped"
+                        ? "STOPPED"
+                        : "NEXT"}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--ink-muted)]">{step.detail}</p>
+            </li>
+          ))}
+        </ol>
+
+        {/* Live Early-Wins & Monospace Real-Count Stage Line */}
         <div
           role="status"
           aria-live="polite"
           className="border border-[var(--ink)] bg-[var(--paper-elevated)] px-4 py-3 rounded-[2px] flex flex-wrap items-center justify-between gap-3"
         >
-          <p className="font-mono-ledger text-xs sm:text-sm uppercase tracking-wider tabular-nums">
-            STAGE: <strong className="font-semibold">{audit.status}</strong> ·{" "}
-            {crawledCount} CRAWLED · {discoveredTotal} DISCOVERED · {queueRemaining}{" "}
-            QUEUED · {audit.pages_blocked} BLOCKED
-          </p>
+          <div className="space-y-1">
+            <p className="font-mono-ledger text-xs sm:text-sm uppercase tracking-wider tabular-nums">
+              STAGE: <strong className="font-semibold">{audit.status}</strong> ·{" "}
+              {crawledCount} CRAWLED · {discoveredTotal} DISCOVERED · {queueRemaining}{" "}
+              QUEUED · {audit.pages_blocked} BLOCKED
+            </p>
+            {pages.length > 0 && (
+              <p className="text-xs text-[var(--ink-muted)]">
+                Early findings: {priorityCount} priority fix(es) found ·{" "}
+                {pagesPassingCount} page(s) passing cleanly so far
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-2 font-mono-ledger text-xs text-[var(--ink-muted)] tabular-nums">
             <span>
               CAP {audit.max_pages}p / DEPTH {audit.max_depth}
             </span>
-            <span>·</span>
-            <span>STATIC {staticCount}</span>
-            <span>·</span>
-            <span>SANDBOX {browserCount}</span>
+            {viewMode === "developer" && (
+              <>
+                <span>·</span>
+                <span>STATIC {staticCount}</span>
+                <span>·</span>
+                <span>SANDBOX {browserCount}</span>
+              </>
+            )}
             {audit.is_guest && (
               <>
                 <span>·</span>
@@ -726,6 +894,22 @@ export function LiveAuditStreamClient({
             )}
           </div>
         </div>
+
+        {audit.is_guest && (
+          <div className="border bg-[var(--paper)] px-4 py-3 rounded-[2px] flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-[var(--ink)]">
+              <strong>Save this check to your account:</strong> Free guest checks cap at
+              10 pages. Sign in anytime to keep history, track fixes, and unlock 50
+              pages per check.
+            </p>
+            <Link
+              href={`/sign-in?next=${encodeURIComponent(`/audit/${audit.id}`)}`}
+              className="ledger-btn border border-[var(--ink)] bg-[var(--paper-elevated)] px-3 py-1.5 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--paper)] shrink-0"
+            >
+              Save Check &amp; Sign In →
+            </Link>
+          </div>
+        )}
 
         {actionError && (
           <ErrorState
@@ -1149,17 +1333,27 @@ export function LiveAuditStreamClient({
 
       {/* Monospace Activity Log */}
       <section aria-labelledby="mono-activity-log-heading" className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2
-            id="mono-activity-log-heading"
-            className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
-          >
-            MONO ACTIVITY LOG ({orderedLogs.length}{" "}
-            {orderedLogs.length === 1 ? "EVENT" : "EVENTS"})
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2
+              id="mono-activity-log-heading"
+              className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
+            >
+              MONO ACTIVITY LOG ({orderedLogs.length}{" "}
+              {orderedLogs.length === 1 ? "EVENT" : "EVENTS"})
+            </h2>
+            <button
+              type="button"
+              onClick={() => setLogsCollapsed((prev) => !prev)}
+              aria-expanded={!logsCollapsed}
+              className="font-mono-ledger text-[11px] underline underline-offset-4 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              {logsCollapsed ? "Show activity log" : "Hide activity log"}
+            </button>
+          </div>
           {audit.is_guest && (
             <Link
-              href="/sign-in"
+              href={`/sign-in?next=${encodeURIComponent(`/audit/${audit.id}`)}`}
               className="font-mono-ledger text-xs uppercase underline underline-offset-4 hover:text-[var(--signal)]"
             >
               Sign In to Claim Guest Audit (50p Limit)
@@ -1167,21 +1361,22 @@ export function LiveAuditStreamClient({
           )}
         </div>
 
-        {orderedLogs.length === 0 ? (
-          <EmptyState
-            title="Awaiting first crawl event"
-            description="No crawl events recorded yet; trigger Step Batch Now or wait for the worker heartbeat."
-          />
-        ) : (
-          <LedgerTable
-            caption="Monospace crawler and guard activity log"
-            columns={LOG_COLUMNS}
-            rows={orderedLogs}
-            rowKey={(row) =>
-              row.id ?? `${row.stage}-${row.created_at ?? ""}-${row.message}`
-            }
-          />
-        )}
+        {!logsCollapsed &&
+          (orderedLogs.length === 0 ? (
+            <EmptyState
+              title="Awaiting first crawl event"
+              description="No crawl events recorded yet; trigger Step Batch Now or wait for the worker heartbeat."
+            />
+          ) : (
+            <LedgerTable
+              caption="Monospace crawler and guard activity log"
+              columns={LOG_COLUMNS}
+              rows={orderedLogs}
+              rowKey={(row) =>
+                row.id ?? `${row.stage}-${row.created_at ?? ""}-${row.message}`
+              }
+            />
+          ))}
       </section>
     </div>
   );

@@ -5,9 +5,9 @@ import { LedgerShell } from "@/components/ledger/LedgerShell";
 import { LoadingState } from "@/components/ledger/LedgerPrimitives";
 
 export const metadata: Metadata = {
-  title: "Live Audit | WebInspect AI",
+  title: "Live Website Check | WebInspect AI",
   description:
-    "Live inspection progress queue and Page Field crawl stream in Phase 1 design preview.",
+    "Live website check progress, real-time page discovery, and step-by-step fix readiness.",
 };
 
 async function LiveAuditContent({

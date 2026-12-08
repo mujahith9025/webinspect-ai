@@ -1,34 +1,97 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
 import { LedgerWordmark } from "@/components/ledger/LedgerPrimitives";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
-import { validatePublicUrlInput } from "@/lib/microcopy";
 
-const INDEX_SECTIONS = [
-  { code: "01", href: "/", label: "Intake" },
-  { code: "02", href: "/audit", label: "Live Audit" },
-  { code: "03", href: "/overview", label: "Overview" },
-  { code: "04", href: "/issues", label: "Issues" },
-  { code: "05", href: "/rules", label: "Rule Library" },
-  { code: "06", href: "/history", label: "History" },
-  { code: "07", href: "/compare", label: "Compare" },
-  { code: "08", href: "/reports", label: "Reports" },
-  { code: "09", href: "/projects", label: "Projects" },
-  { code: "10", href: "/settings", label: "Settings" },
-  { code: "11", href: "/schedules", label: "Schedules" },
-  { code: "12", href: "/alerts", label: "Alerts" },
-  { code: "13", href: "/design", label: "Design" },
-  { code: "14", href: "/sign-in", label: "Sign in" },
-  { code: "15", href: "/structure", label: "Site Map" },
-  { code: "16", href: "/ai-readiness", label: "AI Ready" },
-  { code: "17", href: "/ask", label: "Enquiry" },
-  { code: "18", href: "/portfolio", label: "Portfolio" },
-  { code: "19", href: "/team", label: "Team" },
-] as const;
+interface NavItem {
+  code: string;
+  href: string;
+  label: string;
+}
+
+export const CORE_NAV_ITEMS: readonly NavItem[] = [
+  { code: "01", href: "/", label: "New Check" },
+  { code: "02", href: "/overview", label: "Summary" },
+  { code: "03", href: "/issues", label: "Fix List" },
+  { code: "04", href: "/reports", label: "Reports" },
+  { code: "05", href: "/ask", label: "Ask AI" },
+];
+
+export const INSIGHT_NAV_ITEMS: readonly NavItem[] = [
+  { code: "06", href: "/audit", label: "Live Checks" },
+  { code: "07", href: "/history", label: "History" },
+  { code: "08", href: "/compare", label: "Compare" },
+  { code: "09", href: "/structure", label: "Site Map" },
+  { code: "10", href: "/ai-readiness", label: "AI Search" },
+  { code: "11", href: "/rules", label: "Rule Guide" },
+];
+
+export const TEAM_NAV_ITEMS: readonly NavItem[] = [
+  { code: "12", href: "/projects", label: "Websites" },
+  { code: "13", href: "/portfolio", label: "Portfolio" },
+  { code: "14", href: "/schedules", label: "Schedules" },
+  { code: "15", href: "/alerts", label: "Alerts" },
+  { code: "16", href: "/team", label: "Team" },
+  { code: "17", href: "/settings", label: "Settings" },
+];
+
+function isRouteActive(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+function hasActiveItem(pathname: string, items: readonly NavItem[]): boolean {
+  return items.some((item) => isRouteActive(pathname, item.href));
+}
+
+function NavGroupLinks({
+  items,
+  pathname,
+  showCodes,
+  compact = false,
+  onNavigate,
+}: {
+  items: readonly NavItem[];
+  pathname: string;
+  showCodes: boolean;
+  compact?: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <div className={compact ? "grid grid-cols-2 gap-2" : "space-y-1"}>
+      {items.map((item) => {
+        const active = isRouteActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={
+              compact
+                ? `min-h-[44px] inline-flex items-center gap-2 px-3 font-mono-ledger text-xs uppercase tracking-wider border rounded-[2px] ${
+                    active
+                      ? "bg-[var(--paper)] border-[var(--ink)] font-semibold"
+                      : "border-[var(--rule)]"
+                  }`
+                : `min-h-[40px] flex items-center gap-2.5 px-2.5 font-mono-ledger text-xs uppercase tracking-wider rounded-[2px] transition-colors ${
+                    active
+                      ? "bg-[var(--paper-elevated)] border-l-2 border-l-[var(--signal)] font-semibold text-[var(--ink)]"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-elevated)]"
+                  }`
+            }
+          >
+            {showCodes && <span className="text-[11px]">{item.code}</span>}
+            <span>{item.label}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
 
 export function LedgerShell({
   sheetCode = "SHEET 00",
@@ -38,65 +101,39 @@ export function LedgerShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { viewMode, toggleViewMode, setCommandOpen } = useWorkspaceView();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [topUrl, setTopUrl] = useState("");
-  const [topError, setTopError] = useState<string | null>(null);
+  const [insightsToggled, setInsightsToggled] = useState<boolean | null>(null);
+  const [teamToggled, setTeamToggled] = useState<boolean | null>(null);
 
-  function handleTopUrlSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const check = validatePublicUrlInput(topUrl);
-    if (!check.ok) {
-      setTopError(check.notice.happened);
-      return;
-    }
-    setTopError(null);
-    router.push(`/audit?target=${encodeURIComponent(check.normalizedUrl)}`);
-  }
+  const insightsOpen = insightsToggled ?? hasActiveItem(pathname, INSIGHT_NAV_ITEMS);
+  const teamOpen = teamToggled ?? hasActiveItem(pathname, TEAM_NAV_ITEMS);
+  const showCodes = viewMode === "developer";
 
   return (
     <div className="min-h-screen flex flex-col">
       <header className="border-b no-print">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="font-mono-ledger text-xs uppercase tracking-widest border px-2 py-0.5 rounded-[2px] shrink-0">
-              {sheetCode}
-            </span>
+            {showCodes && (
+              <span className="font-mono-ledger text-xs uppercase tracking-widest border px-2 py-0.5 rounded-[2px] shrink-0">
+                {sheetCode}
+              </span>
+            )}
             <Link href="/" className="hover:opacity-85">
               <LedgerWordmark compact />
             </Link>
           </div>
 
-          <form
-            onSubmit={handleTopUrlSubmit}
-            noValidate
-            className="hidden md:flex items-center gap-2 flex-1 max-w-md mx-2"
-          >
-            <label htmlFor="header-url-bar" className="sr-only">
-              Inspect website URL from top bar
-            </label>
-            <input
-              id="header-url-bar"
-              type="url"
-              value={topUrl}
-              onChange={(e) => {
-                setTopUrl(e.target.value);
-                if (topError) setTopError(null);
-              }}
-              placeholder="https://example.com"
-              aria-invalid={Boolean(topError)}
-              className="w-full min-h-[38px] rounded-[2px] border border-[var(--rule)] focus:border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1 font-mono-ledger text-xs text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
-            />
-            <button
-              type="submit"
-              className="ledger-btn min-h-[38px] px-3 py-1 border border-[var(--ink)] bg-[var(--paper-elevated)] font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--paper)] shrink-0"
-            >
-              Inspect
-            </button>
-          </form>
-
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {pathname !== "/" && (
+              <Link
+                href="/"
+                className="hidden md:inline-flex items-center min-h-[38px] px-3 border border-[var(--ink)] bg-[var(--paper-elevated)] rounded-[2px] font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--paper)]"
+              >
+                + New Check
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
@@ -123,6 +160,12 @@ export function LedgerShell({
               <span className="sr-only"> — switch workspace view mode</span>
             </button>
             <ThemeToggle />
+            <Link
+              href="/sign-in"
+              className="hidden sm:inline-flex items-center min-h-[38px] px-3 border border-[var(--rule)] hover:border-[var(--ink)] rounded-[2px] font-mono-ledger text-xs uppercase tracking-wider bg-[var(--paper)] hover:bg-[var(--paper-elevated)]"
+            >
+              Sign in
+            </Link>
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
@@ -130,76 +173,120 @@ export function LedgerShell({
               aria-controls="mobile-ledger-nav"
               className="lg:hidden ledger-btn min-h-[44px] px-3 py-2 border font-mono-ledger text-xs uppercase tracking-wider"
             >
-              {menuOpen ? "Close" : "Index"}
+              {menuOpen ? "Close" : "Menu"}
             </button>
           </div>
         </div>
 
-        {topError && (
-          <div className="border-t bg-[var(--paper-elevated)] px-4 sm:px-6 lg:px-8 py-1.5 font-mono-ledger text-xs text-[var(--signal)]">
-            {topError} Enter a valid public http:// or https:// website URL.
-          </div>
-        )}
-
         {menuOpen && (
           <nav
             id="mobile-ledger-nav"
-            aria-label="Mobile ledger index"
-            className="lg:hidden border-t bg-[var(--paper-elevated)] px-4 py-3 grid grid-cols-2 gap-2"
+            aria-label="Mobile navigation"
+            className="lg:hidden border-t bg-[var(--paper-elevated)] px-4 py-3 space-y-4"
           >
-            {INDEX_SECTIONS.map((item) => {
-              const active =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMenuOpen(false)}
-                  aria-current={active ? "page" : undefined}
-                  className={`min-h-[44px] inline-flex items-center gap-2 px-3 font-mono-ledger text-xs uppercase tracking-wider border rounded-[2px] ${
-                    active
-                      ? "bg-[var(--paper)] border-[var(--ink)] font-semibold"
-                      : "border-[var(--rule)]"
-                  }`}
-                >
-                  <span className="text-[var(--ink-muted)]">{item.code}</span>
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+            <NavGroupLinks
+              items={CORE_NAV_ITEMS}
+              pathname={pathname}
+              showCodes={showCodes}
+              compact
+              onNavigate={() => setMenuOpen(false)}
+            />
+
+            <div className="border-t pt-3 space-y-2">
+              <p className="font-mono-ledger text-[10px] uppercase tracking-widest text-[var(--ink-muted)]">
+                Insights &amp; Tools
+              </p>
+              <NavGroupLinks
+                items={INSIGHT_NAV_ITEMS}
+                pathname={pathname}
+                showCodes={showCodes}
+                compact
+                onNavigate={() => setMenuOpen(false)}
+              />
+            </div>
+
+            <div className="border-t pt-3 space-y-2">
+              <p className="font-mono-ledger text-[10px] uppercase tracking-widest text-[var(--ink-muted)]">
+                Team &amp; Automation
+              </p>
+              <NavGroupLinks
+                items={TEAM_NAV_ITEMS}
+                pathname={pathname}
+                showCodes={showCodes}
+                compact
+                onNavigate={() => setMenuOpen(false)}
+              />
+            </div>
+
+            <div className="border-t pt-3 flex items-center justify-between gap-2">
+              <Link
+                href="/sign-in"
+                onClick={() => setMenuOpen(false)}
+                className="min-h-[44px] inline-flex items-center justify-center px-3 border border-[var(--ink)] bg-[var(--paper)] font-mono-ledger text-xs uppercase tracking-wider rounded-[2px] flex-1"
+              >
+                Sign in
+              </Link>
+            </div>
           </nav>
         )}
       </header>
 
       <div className="flex-1 mx-auto w-full max-w-[1440px] flex flex-col lg:flex-row">
         <aside
-          aria-label="Ledger section index"
-          className="hidden lg:block w-56 shrink-0 border-r no-print py-8 px-4"
+          aria-label="Workspace navigation"
+          className="hidden lg:block w-56 shrink-0 border-r no-print py-8 px-4 space-y-6"
         >
-          <p className="font-mono-ledger text-[11px] uppercase tracking-widest text-[var(--ink-muted)] px-2.5 pb-3 border-b mb-3">
-            INDEX // SHEETS
-          </p>
           <nav aria-label="Primary ledger navigation" className="space-y-1">
-            {INDEX_SECTIONS.map((item) => {
-              const active =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`min-h-[40px] flex items-center gap-2.5 px-2.5 font-mono-ledger text-xs uppercase tracking-wider rounded-[2px] transition-colors ${
-                    active
-                      ? "bg-[var(--paper-elevated)] border-l-2 border-l-[var(--signal)] font-semibold text-[var(--ink)]"
-                      : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-elevated)]"
-                  }`}
-                >
-                  <span className="text-[11px]">{item.code}</span>
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+            <NavGroupLinks
+              items={CORE_NAV_ITEMS}
+              pathname={pathname}
+              showCodes={showCodes}
+            />
           </nav>
+
+          <div className="border-t pt-4 space-y-2">
+            <button
+              type="button"
+              onClick={() => setInsightsToggled(!insightsOpen)}
+              aria-expanded={insightsOpen}
+              aria-controls="sidebar-insights-nav"
+              className="w-full flex items-center justify-between px-2.5 py-1.5 font-mono-ledger text-[11px] uppercase tracking-widest text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <span>Insights &amp; Tools</span>
+              <span aria-hidden="true">{insightsOpen ? "−" : "+"}</span>
+            </button>
+            {insightsOpen && (
+              <nav id="sidebar-insights-nav" aria-label="Insights and analysis tools">
+                <NavGroupLinks
+                  items={INSIGHT_NAV_ITEMS}
+                  pathname={pathname}
+                  showCodes={showCodes}
+                />
+              </nav>
+            )}
+          </div>
+
+          <div className="border-t pt-4 space-y-2">
+            <button
+              type="button"
+              onClick={() => setTeamToggled(!teamOpen)}
+              aria-expanded={teamOpen}
+              aria-controls="sidebar-team-nav"
+              className="w-full flex items-center justify-between px-2.5 py-1.5 font-mono-ledger text-[11px] uppercase tracking-widest text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <span>Team &amp; Automation</span>
+              <span aria-hidden="true">{teamOpen ? "−" : "+"}</span>
+            </button>
+            {teamOpen && (
+              <nav id="sidebar-team-nav" aria-label="Team, schedules, and settings">
+                <NavGroupLinks
+                  items={TEAM_NAV_ITEMS}
+                  pathname={pathname}
+                  showCodes={showCodes}
+                />
+              </nav>
+            )}
+          </div>
         </aside>
 
         <main
@@ -212,7 +299,7 @@ export function LedgerShell({
 
       <footer className="border-t no-print">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 font-mono-ledger text-xs text-[var(--ink-muted)]">
-          <span>WebInspect AI — Deterministic Website Inspection Ledger</span>
+          <span>WebInspect AI — Website Inspection &amp; Health Checker</span>
           <div className="flex flex-wrap items-center gap-4">
             <Link
               href="/status"

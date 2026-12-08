@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test.describe("Phase 2 Inspection Ledger, Auth, Routing & RLS Boundaries", () => {
-  test("renders landing ledger shell with left numbered index, top URL bar, and security headers", async ({
+  test("renders minimal landing shell with 5 core destinations, collapsible tools, Sign in header link, and security headers", async ({
     page,
   }) => {
     const response = await page.goto("/");
@@ -20,10 +20,16 @@ test.describe("Phase 2 Inspection Ledger, Auth, Routing & RLS Boundaries", () =>
         name: "Inspect every page. Prove every fix.",
       })
     ).toBeVisible();
+    const primaryNav = page.getByRole("navigation", {
+      name: "Primary ledger navigation",
+    });
+    await expect(primaryNav).toBeVisible();
+    await expect(primaryNav.getByRole("link")).toHaveCount(5);
+    await expect(page.getByRole("button", { name: /Insights & Tools/i })).toBeVisible();
     await expect(
-      page.getByRole("navigation", { name: "Primary ledger navigation" })
+      page.getByRole("button", { name: /Team & Automation/i })
     ).toBeVisible();
-    await expect(page.getByLabel("Inspect website URL from top bar")).toBeAttached();
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 
   test("serves /api/health with phase-2-foundation-data readiness and request ID", async ({

@@ -576,6 +576,18 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
       expect(workspaceProviderSource).toContain(
         'function getViewModeServerSnapshot(): WorkspaceViewMode {\n  return "simple";'
       );
+
+      const { CORE_NAV_ITEMS, INSIGHT_NAV_ITEMS, TEAM_NAV_ITEMS } =
+        await import("@/components/ledger/LedgerShell");
+      expect(CORE_NAV_ITEMS.map((item) => item.label)).toEqual([
+        "New Check",
+        "Summary",
+        "Fix List",
+        "Reports",
+        "Ask AI",
+      ]);
+      expect(INSIGHT_NAV_ITEMS.length).toBe(6);
+      expect(TEAM_NAV_ITEMS.length).toBe(6);
     });
   });
 });

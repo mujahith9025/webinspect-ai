@@ -6,65 +6,61 @@ import { useState, type FormEvent } from "react";
 import { ErrorState, LedgerButton } from "@/components/ledger/LedgerPrimitives";
 import { validatePublicUrlInput, type MicrocopyNotice } from "@/lib/microcopy";
 
-interface IntakeState {
-  status: "idle" | "error" | "ready";
-  normalizedUrl?: string;
-  notice?: MicrocopyNotice;
-}
-
 export function UrlIntakeForm({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const [urlValue, setUrlValue] = useState("");
-  const [state, setState] = useState<IntakeState>({ status: "idle" });
+  const [errorNotice, setErrorNotice] = useState<MicrocopyNotice | null>(null);
   const [launching, setLaunching] = useState(false);
 
-  async function handleStartAudit() {
-    if (!state.normalizedUrl) return;
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (launching) return;
+
+    const result = validatePublicUrlInput(urlValue);
+    if (!result.ok) {
+      setErrorNotice(result.notice);
+      return;
+    }
+
+    setErrorNotice(null);
     setLaunching(true);
     try {
       let response = await fetch("/api/audits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: state.normalizedUrl }),
+        body: JSON.stringify({ url: result.normalizedUrl }),
       });
 
       if (response.status === 401) {
         response = await fetch("/api/audits/guest", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: state.normalizedUrl }),
+          body: JSON.stringify({ url: result.normalizedUrl }),
         });
       }
 
       const payload = await response.json();
-      if (!response.ok) {
-        setState({
-          status: "error",
-          notice: {
-            code: payload.error ?? "SAVE_FAILED",
-            happened: payload.happened ?? "Could not start live audit.",
-            nextAction:
-              payload.nextAction ??
-              "Sign in on /sign-in or open /audit to review run states.",
-          },
+      if (!response.ok || !payload?.audit?.id) {
+        setErrorNotice({
+          code: payload?.error ?? "SAVE_FAILED",
+          happened: payload?.happened ?? "Could not start the website check right now.",
+          nextAction:
+            payload?.nextAction ??
+            "Sign in on /sign-in or open /audit to check recent runs.",
         });
         return;
       }
 
       router.push(`/audit/${payload.audit.id}`);
+    } catch {
+      setErrorNotice({
+        code: "SAVE_FAILED",
+        happened: "Network error while starting your website check.",
+        nextAction: "Check your internet connection and click Check Website again.",
+      });
     } finally {
       setLaunching(false);
     }
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const result = validatePublicUrlInput(urlValue);
-    if (!result.ok) {
-      setState({ status: "error", notice: result.notice });
-      return;
-    }
-    setState({ status: "ready", normalizedUrl: result.normalizedUrl });
   }
 
   return (
@@ -79,7 +75,7 @@ export function UrlIntakeForm({ compact = false }: { compact?: boolean }) {
             htmlFor="target-url-input"
             className="block font-mono-ledger text-xs uppercase tracking-wider text-[var(--ink-muted)] mb-1.5"
           >
-            Target URL (http / https)
+            Website address (https://...)
           </label>
           <input
             id="target-url-input"
@@ -89,52 +85,45 @@ export function UrlIntakeForm({ compact = false }: { compact?: boolean }) {
             autoComplete="url"
             placeholder="https://example.com"
             value={urlValue}
-            onChange={(event) => setUrlValue(event.target.value)}
+            onChange={(event) => {
+              setUrlValue(event.target.value);
+              if (errorNotice) setErrorNotice(null);
+            }}
             aria-describedby="target-url-help"
             className="w-full min-h-[44px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-3 py-2 font-mono-ledger text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
           />
           {!compact && (
-            <p id="target-url-help" className="mt-1.5 text-xs text-[var(--ink-muted)]">
-              Validates scheme and rejects private/local SSRF targets. Crawled content
-              is treated strictly as untrusted data.
-            </p>
+            <div
+              id="target-url-help"
+              className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)]"
+            >
+              <span>
+                Free 10-page instant check · Private or internal addresses are blocked
+                automatically.
+              </span>
+              <Link
+                href="/overview?sample=1"
+                className="underline underline-offset-4 text-[var(--ink)] hover:text-[var(--signal)] font-medium"
+              >
+                See example report →
+              </Link>
+            </div>
           )}
         </div>
 
         <div className="sm:col-span-3 sm:self-start sm:pt-[22px]">
-          <LedgerButton type="submit" variant="primary" className="w-full">
-            Validate Target
+          <LedgerButton
+            type="submit"
+            variant="primary"
+            disabled={launching}
+            className="w-full"
+          >
+            {launching ? "Starting Check..." : "Check Website"}
           </LedgerButton>
         </div>
       </form>
 
-      {state.status === "error" && state.notice && <ErrorState notice={state.notice} />}
-
-      {state.status === "ready" && state.normalizedUrl && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="border-l-2 border-[var(--ink)] bg-[var(--paper-elevated)] p-3.5 rounded-[2px] space-y-2.5"
-        >
-          <p className="font-mono-ledger text-xs">TARGET: {state.normalizedUrl}</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <LedgerButton
-              type="button"
-              variant="primary"
-              disabled={launching}
-              onClick={handleStartAudit}
-            >
-              {launching ? "Starting Live Crawl..." : "Run Live Audit"}
-            </LedgerButton>
-            <Link
-              href={`/audit?target=${encodeURIComponent(state.normalizedUrl)}`}
-              className="underline underline-offset-4 text-xs font-mono-ledger uppercase hover:text-[var(--signal)]"
-            >
-              Open Audit Queue
-            </Link>
-          </div>
-        </div>
-      )}
+      {errorNotice && <ErrorState notice={errorNotice} />}
     </div>
   );
 }

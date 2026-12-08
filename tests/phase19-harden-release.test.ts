@@ -588,6 +588,21 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
       ]);
       expect(INSIGHT_NAV_ITEMS.length).toBe(6);
       expect(TEAM_NAV_ITEMS.length).toBe(6);
+
+      const urlIntakeSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/UrlIntakeForm.tsx"),
+        "utf8"
+      );
+      expect(urlIntakeSource).toContain("Check Website");
+      expect(urlIntakeSource).not.toContain("Validate Target");
+
+      const homePageSource = readFileSync(
+        path.resolve(process.cwd(), "src/app/page.tsx"),
+        "utf8"
+      );
+      expect(homePageSource).not.toContain("SystemReadinessTable");
+      expect(homePageSource).not.toContain("InspectionLedgerWorkspace");
+      expect(homePageSource).toContain("Explore Example Report");
     });
   });
 });

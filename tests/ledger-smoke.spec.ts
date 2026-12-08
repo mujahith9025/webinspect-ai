@@ -82,13 +82,13 @@ test.describe("Phase 2 Inspection Ledger, Auth, Routing & RLS Boundaries", () =>
     expect(storageApi.status()).toBe(401);
   });
 
-  test("validates URL intake deterministically and rejects SSRF hosts", async ({
+  test("validates URL intake deterministically, rejects SSRF hosts, and starts check in 1 click", async ({
     page,
   }) => {
     await page.goto("/");
 
-    const input = page.getByLabel("Target URL (http / https)");
-    const submit = page.getByRole("button", { name: "Validate Target" });
+    const input = page.getByLabel("Website address (https://...)");
+    const submit = page.getByRole("button", { name: "Check Website" });
 
     await input.fill("not a url");
     await submit.click();
@@ -102,9 +102,28 @@ test.describe("Phase 2 Inspection Ledger, Auth, Routing & RLS Boundaries", () =>
       page.getByText(/local, private, or reserved network host/i)
     ).toBeVisible();
 
+    let requestedUrl: string | null = null;
+    await page.route("**/api/audits**", async (route) => {
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON() as { url?: string };
+        requestedUrl = body?.url ?? null;
+        await route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            audit: { id: "00000000-0000-4000-8000-000000000001" },
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
     await input.fill("https://example.com");
     await submit.click();
-    await expect(page.getByText("TARGET: https://example.com/")).toBeVisible();
+    await expect(page).toHaveURL(/\/audit\/00000000-0000-4000-8000-000000000001/);
+    expect(requestedUrl).toBe("https://example.com/");
   });
 
   test("exposes guest quota status (10-page cap) and quiet email/Google sign-in UI", async ({

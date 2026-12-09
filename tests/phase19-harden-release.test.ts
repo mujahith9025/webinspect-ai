@@ -636,6 +636,15 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
       expect(findingDetailSource).toContain("Plain-English fix overview");
       expect(findingDetailSource).toContain("formatEffortLabel");
       expect(findingDetailSource).toContain("View How to Fix");
+
+      const askSheetSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/AskAuditSheetClient.tsx"),
+        "utf8"
+      );
+      expect(askSheetSource).toContain("ASK AI ABOUT YOUR SITE");
+      expect(askSheetSource).toContain("Change snapshot / compare");
+      expect(askSheetSource).toContain("ANSWER SUMMARY");
+      expect(askSheetSource).toContain("useWorkspaceView");
     });
   });
 });

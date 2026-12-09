@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getRuleMeta } from "@/analyzers/registry";
 import { LedgerToast } from "@/components/ledger/LedgerOverlays";
 import {
   EmptyState,
   LedgerButton,
   SampleBanner,
 } from "@/components/ledger/LedgerPrimitives";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 import type { ActionDraft, AskEnquiryResult } from "@/features/ai/ask-schemas";
 import type { PersistedAuditEnquiryRow } from "@/features/ai/ask-store";
 import { LEDGER_STATE_COPY } from "@/lib/microcopy";
@@ -96,10 +98,12 @@ export function AskAuditSheetClient({
   isSample: boolean;
   featureEnabled?: boolean;
 }) {
+  const { viewMode } = useWorkspaceView();
   const [selectedAuditId, setSelectedAuditId] = useState(initialAuditId);
   const [compareAuditId, setCompareAuditId] = useState<string>(
     initialCompareAuditId ?? ""
   );
+  const [showSnapshotOptions, setShowSnapshotOptions] = useState(false);
   const [questionInput, setQuestionInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -145,6 +149,14 @@ export function AskAuditSheetClient({
   }, [activeResult, selectedDraftKind]);
 
   const savedEntries = useMemo(() => history.filter((item) => item.isSaved), [history]);
+  const selectedAuditOption = useMemo(
+    () =>
+      availableAudits.find((a) => a.id === selectedAuditId) ??
+      availableAudits[0] ??
+      null,
+    [availableAudits, selectedAuditId]
+  );
+  const snapshotControlsOpen = showSnapshotOptions || viewMode === "developer";
 
   if (!featureEnabled) {
     return (
@@ -360,20 +372,22 @@ export function AskAuditSheetClient({
         />
       )}
 
-      {/* Header Ledger Strip */}
+      {/* Header Strip */}
       <section className="border border-[var(--rule)] bg-[var(--paper-elevated)] p-4 sm:p-5">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0 space-y-1">
             <p className="font-mono-ledger text-xs uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-              VERSION 3 • ENQUIRY SHEET • FIXED READ-ONLY TOOLS & RLS
+              {viewMode === "simple"
+                ? "ASK AI ABOUT YOUR SITE"
+                : "VERSION 3 • ENQUIRY SHEET • FIXED READ-ONLY TOOLS & RLS"}
             </p>
             <h1 className="font-serif-ledger text-2xl font-semibold tracking-tight sm:text-3xl">
               Ask Your Audit
             </h1>
             <p className="max-w-2xl text-sm text-[var(--ink-muted)]">
-              Interrogate measured inspection findings, page rollups, and baseline score
-              deltas. Every answer cites stored findings and URLs — or states explicitly
-              when the audit does not show this.
+              Ask plain-English questions about what was checked, what to fix first, or
+              what changed since your last run. Every answer links to evidence from your
+              audit—or tells you honestly when the check doesn&apos;t cover it.
             </p>
           </div>
 
@@ -382,68 +396,101 @@ export function AskAuditSheetClient({
               href={`/overview${auditQuery}`}
               className="ledger-btn inline-flex min-h-[44px] items-center border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
             >
-              Overview
+              Summary
             </Link>
             <Link
               href={`/issues${auditQuery}`}
               className="ledger-btn inline-flex min-h-[44px] items-center border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
             >
-              Issues
+              Fix List
             </Link>
             <Link
               href={`/settings${auditQuery}`}
               className="ledger-btn inline-flex min-h-[44px] items-center border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
             >
-              Team Chat /ask
+              Settings
             </Link>
           </div>
         </div>
 
-        {/* Scope Selectors (Audit + Baseline) */}
-        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[var(--rule)] pt-4 sm:grid-cols-2">
-          <label className="block space-y-1">
-            <span className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-              Active Audit Snapshot
+        {/* Scope Summary + Collapsible Audit/Comparison Selectors */}
+        <div className="mt-4 border-t border-[var(--rule)] pt-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-ledger">
+            <span className="text-[var(--ink-muted)]">
+              {selectedAuditOption ? (
+                <>
+                  Answering for{" "}
+                  <strong className="text-[var(--ink)]">
+                    {selectedAuditOption.targetUrl}
+                  </strong>{" "}
+                  ({selectedAuditOption.overallScore ?? "N/A"}/100 ·{" "}
+                  {selectedAuditOption.createdAt.slice(0, 10)})
+                </>
+              ) : (
+                "Select an audit snapshot"
+              )}
             </span>
-            <select
-              aria-label="Active audit snapshot"
-              value={selectedAuditId}
-              onChange={(e) => {
-                setSelectedAuditId(e.target.value);
-                setErrorBanner(null);
-              }}
-              className="w-full min-h-[44px] border border-[var(--rule)] bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs"
-            >
-              {availableAudits.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.targetUrl} ({a.overallScore ?? "N/A"}/100 •{" "}
-                  {a.createdAt.slice(0, 10)})
-                </option>
-              ))}
-            </select>
-          </label>
+            {viewMode === "simple" && (
+              <button
+                type="button"
+                aria-expanded={snapshotControlsOpen}
+                onClick={() => setShowSnapshotOptions((prev) => !prev)}
+                className="min-h-[34px] border border-[var(--rule)] bg-[var(--paper)] px-2.5 py-1 text-[11px] uppercase tracking-wider text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
+              >
+                {snapshotControlsOpen
+                  ? "Hide snapshot options ▴"
+                  : "Change snapshot / compare ▾"}
+              </button>
+            )}
+          </div>
 
-          <label className="block space-y-1">
-            <span className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-              Comparison Baseline (Optional)
-            </span>
-            <select
-              aria-label="Comparison baseline audit"
-              value={compareAuditId}
-              onChange={(e) => setCompareAuditId(e.target.value)}
-              className="w-full min-h-[44px] border border-[var(--rule)] bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs"
-            >
-              <option value="">Auto-resolve prior snapshot</option>
-              {availableAudits
-                .filter((a) => a.id !== selectedAuditId)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.targetUrl} ({a.overallScore ?? "N/A"}/100 •{" "}
-                    {a.createdAt.slice(0, 10)})
-                  </option>
-                ))}
-            </select>
-          </label>
+          {snapshotControlsOpen && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                  Active Audit Snapshot
+                </span>
+                <select
+                  aria-label="Active audit snapshot"
+                  value={selectedAuditId}
+                  onChange={(e) => {
+                    setSelectedAuditId(e.target.value);
+                    setErrorBanner(null);
+                  }}
+                  className="w-full min-h-[44px] border border-[var(--rule)] bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs"
+                >
+                  {availableAudits.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.targetUrl} ({a.overallScore ?? "N/A"}/100 •{" "}
+                      {a.createdAt.slice(0, 10)})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                  Comparison Baseline (Optional)
+                </span>
+                <select
+                  aria-label="Comparison baseline audit"
+                  value={compareAuditId}
+                  onChange={(e) => setCompareAuditId(e.target.value)}
+                  className="w-full min-h-[44px] border border-[var(--rule)] bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs"
+                >
+                  <option value="">Auto-resolve prior snapshot</option>
+                  {availableAudits
+                    .filter((a) => a.id !== selectedAuditId)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.targetUrl} ({a.overallScore ?? "N/A"}/100 •{" "}
+                        {a.createdAt.slice(0, 10)})
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
+          )}
         </div>
       </section>
 
@@ -459,12 +506,18 @@ export function AskAuditSheetClient({
               }}
               className="space-y-3"
             >
-              <label
-                htmlFor="ask-question-input"
-                className="block font-mono-ledger text-xs uppercase tracking-[0.12em] text-[var(--ink-muted)]"
-              >
-                New Enquiry
-              </label>
+              <div>
+                <label
+                  htmlFor="ask-question-input"
+                  className="block font-mono-ledger text-xs uppercase tracking-[0.12em] text-[var(--ink-muted)]"
+                >
+                  New Enquiry
+                </label>
+                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                  Ask about top priorities, broken links, accessibility issues, or score
+                  changes.
+                </p>
+              </div>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   id="ask-question-input"
@@ -481,13 +534,16 @@ export function AskAuditSheetClient({
                   disabled={submitting || questionInput.trim().length < 2}
                   className="min-h-[44px] shrink-0 px-4"
                 >
-                  {submitting ? "Querying Tools..." : "Submit Enquiry"}
+                  {submitting ? "Checking Audit..." : "Submit Enquiry"}
                 </LedgerButton>
               </div>
             </form>
 
             {/* Quick Prompt Index */}
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="font-mono-ledger text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                Try asking:
+              </span>
               {SUGGESTED_ENQUIRIES.map((prompt) => (
                 <button
                   key={prompt}
@@ -497,7 +553,7 @@ export function AskAuditSheetClient({
                     setQuestionInput(prompt);
                     void submitEnquiry(prompt);
                   }}
-                  className="min-h-[36px] border border-[var(--rule)] bg-[var(--paper-elevated)] px-2.5 py-1 text-left font-mono-ledger text-[11px] text-[var(--ink)] hover:border-[var(--ink)]"
+                  className="min-h-[36px] border border-[var(--rule)] bg-[var(--paper-elevated)] px-2.5 py-1 text-left font-mono-ledger text-[11px] text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
                 >
                   {prompt}
                 </button>
@@ -523,7 +579,7 @@ export function AskAuditSheetClient({
               <div className="flex flex-col gap-3 border-b border-[var(--rule)] pb-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-1.5">
                   <p className="font-mono-ledger text-[11px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                    ENQUIRY HEADING
+                    {viewMode === "simple" ? "ANSWER SUMMARY" : "ENQUIRY HEADING"}
                   </p>
                   <h2
                     id="active-enquiry-heading"
@@ -531,15 +587,27 @@ export function AskAuditSheetClient({
                   >
                     {activeResult.question}
                   </h2>
-                  <p className="font-mono-ledger text-[11px] text-[var(--ink-muted)]">
-                    Tools:{" "}
-                    {activeResult.toolCalls.length > 0
-                      ? activeResult.toolCalls
-                          .map((t) => `${t.tool}(${t.rowCount})`)
-                          .join(" • ")
-                      : "Blocked before query"}{" "}
-                    • Mode: {activeResult.generationMode}
-                  </p>
+                  {viewMode === "developer" ? (
+                    <p className="font-mono-ledger text-[11px] text-[var(--ink-muted)]">
+                      Tools:{" "}
+                      {activeResult.toolCalls.length > 0
+                        ? activeResult.toolCalls
+                            .map((t) => `${t.tool}(${t.rowCount})`)
+                            .join(" • ")
+                        : "Blocked before query"}{" "}
+                      • Mode: {activeResult.generationMode}
+                    </p>
+                  ) : (
+                    <p className="font-mono-ledger text-[11px] text-[var(--ink-muted)]">
+                      {activeResult.blockedReason
+                        ? "Blocked before reading audit data"
+                        : `Grounded in ${activeResult.citations.length} measured audit ${
+                            activeResult.citations.length === 1
+                              ? "citation"
+                              : "citations"
+                          }`}
+                    </p>
+                  )}
                 </div>
 
                 {currentHistoryEntry && !activeResult.blockedReason && (
@@ -593,13 +661,15 @@ export function AskAuditSheetClient({
                                 key={cid}
                                 type="button"
                                 onClick={() => setHighlightedCitationId(cid)}
-                                className={`min-h-[30px] border px-2 py-0.5 font-mono-ledger text-[11px] ${
+                                className={`min-h-[30px] border px-2 py-0.5 font-mono-ledger text-[11px] cursor-pointer ${
                                   highlightedCitationId === cid
                                     ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]"
                                     : "border-[var(--rule)] bg-[var(--paper-elevated)] text-[var(--ink)] hover:border-[var(--ink)]"
                                 }`}
                               >
-                                [{cid}] Margin Evidence
+                                {viewMode === "simple"
+                                  ? `View proof [${cid}]`
+                                  : `[${cid}] Margin Evidence`}
                               </button>
                             ))}
                           </div>
@@ -619,7 +689,9 @@ export function AskAuditSheetClient({
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="font-mono-ledger text-[11px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        ACTION DRAFTS • USER CONFIRMATION REQUIRED BEFORE SENDING
+                        {viewMode === "simple"
+                          ? "READY TO SHARE • REVIEW BEFORE SENDING"
+                          : "ACTION DRAFTS • USER CONFIRMATION REQUIRED BEFORE SENDING"}
                       </p>
                       <h3 className="font-serif-ledger text-lg font-semibold">
                         {activeDraft.title}
@@ -750,6 +822,9 @@ export function AskAuditSheetClient({
               <ul className="mt-3 space-y-3">
                 {activeResult.citations.map((cit) => {
                   const isFocused = highlightedCitationId === cit.citationId;
+                  const ruleTitle = cit.ruleId
+                    ? getRuleMeta(cit.ruleId)?.title
+                    : undefined;
                   return (
                     <li
                       key={cit.citationId}
@@ -761,7 +836,9 @@ export function AskAuditSheetClient({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="font-mono-ledger font-semibold">
-                          [{cit.citationId}] {cit.ruleId ?? cit.kind.toUpperCase()}
+                          {viewMode === "simple" && ruleTitle
+                            ? `[${cit.citationId}] ${ruleTitle}`
+                            : `[${cit.citationId}] ${cit.ruleId ?? cit.kind.toUpperCase()}`}
                         </span>
                         {cit.severity && (
                           <span className="font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)]">
@@ -778,7 +855,9 @@ export function AskAuditSheetClient({
                             href={`/issues/${encodeURIComponent(cit.ruleId)}${auditQuery}`}
                             className="underline underline-offset-2 hover:text-[var(--signal)]"
                           >
-                            Rule {cit.ruleId}
+                            {viewMode === "simple"
+                              ? `Fix guide (${cit.ruleId})`
+                              : `Rule ${cit.ruleId}`}
                           </Link>
                         )}
                         {cit.pageUrl && (

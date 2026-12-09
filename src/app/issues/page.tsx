@@ -52,19 +52,19 @@ async function IssuesPageContent({
       >
         <div>
           <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-            04 // ISSUE EXPLORER{" "}
+            04 // FIX LIST{" "}
             {ctx.audit ? `· RUN ${ctx.audit.id.slice(0, 8).toUpperCase()}` : ""}
           </p>
           <h1
             id="issues-heading"
             className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight"
           >
-            Findings &amp; Selector Evidence
+            Fix List — Findings &amp; Selector Evidence
           </h1>
           <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
-            Filter every rule failure by layer, severity, route path, or resolution
-            status. Every claim links to exact markup proof, bulk workflow actions, and
-            CSV export.
+            Start with the highest-impact issues first. Click any row for plain-English
+            steps, or switch to Dev View for CSS selectors, markup proof, and CSV
+            export.
           </p>
         </div>
 

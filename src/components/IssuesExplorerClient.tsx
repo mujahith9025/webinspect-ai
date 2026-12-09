@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getRuleMeta } from "@/analyzers/registry";
 import { GitHubExportWorkOrderModal } from "@/components/GitHubExportWorkOrderModal";
 import { MlPredictionPlaceholder } from "@/components/MlPredictionPlaceholder";
 import { EvidenceBlock, MarginNote } from "@/components/ledger/LedgerDataDisplay";
@@ -31,6 +32,13 @@ const SEVERITY_RANK: Record<string, number> = {
   low: 1,
   info: 0,
 };
+
+function formatEffortLabel(effort: Finding["effort"]): string {
+  if (effort === "quick") return "Quick fix";
+  if (effort === "moderate") return "Moderate fix";
+  if (effort === "substantial") return "Larger fix";
+  return effort;
+}
 
 export interface InitialExplorerFilters {
   q?: string;
@@ -93,6 +101,15 @@ export function IssuesExplorerClient({
   const [bulkReason, setBulkReason] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [showMoreFilters, setShowMoreFilters] = useState(() =>
+    Boolean(
+      initialFilters.page ||
+      (initialFilters.sort && initialFilters.sort !== "severity") ||
+      (initialFilters.group && initialFilters.group !== "none") ||
+      initialFilters.status === "awaiting_verification" ||
+      initialFilters.status === "ignored"
+    )
+  );
   const [toast, setToast] = useState<string | null>(null);
   const [githubModalState, setGithubModalState] = useState<{
     open: boolean;
@@ -325,14 +342,69 @@ export function IssuesExplorerClient({
 
   const auditQuery = auditId ? `?auditId=${encodeURIComponent(auditId)}` : "";
 
+  const statusCounts = useMemo(() => {
+    let openCount = 0;
+    let fixedCount = 0;
+    for (const item of findings) {
+      const s = item.status ?? "open";
+      if (s === "fixed") fixedCount += 1;
+      else if (s === "open") openCount += 1;
+    }
+    return { total: findings.length, openCount, fixedCount };
+  }, [findings]);
+
+  const filtersExpanded = showMoreFilters || viewMode === "developer";
+
   return (
     <div className="space-y-6">
-      {/* Dense Controls Strip */}
+      {/* Focused Controls Strip (Simple by default; More filters toggleable) */}
       <section
         aria-label="Filter, sort, group, and export controls"
         className="border bg-[var(--paper-elevated)] p-4 rounded-[2px] space-y-3"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b">
+          <div
+            role="group"
+            aria-label="Quick status filters"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {(
+              [
+                { id: "all", label: `All issues (${statusCounts.total})` },
+                { id: "open", label: `Needs fixing (${statusCounts.openCount})` },
+                { id: "fixed", label: `Fixed (${statusCounts.fixedCount})` },
+              ] as const
+            ).map((pill) => {
+              const selected = statusFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setStatusFilter(pill.id)}
+                  className={`min-h-[34px] px-2.5 py-1 rounded-[2px] border font-mono-ledger text-xs transition-colors cursor-pointer ${
+                    selected
+                      ? "bg-[var(--ink)] text-[var(--paper)] border-[var(--ink)] font-semibold"
+                      : "bg-[var(--paper)] text-[var(--ink)] border-[var(--rule)] hover:border-[var(--ink)]"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            aria-expanded={filtersExpanded}
+            onClick={() => setShowMoreFilters((prev) => !prev)}
+            className="min-h-[34px] px-2.5 py-1 rounded-[2px] border bg-[var(--paper)] font-mono-ledger text-xs text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
+          >
+            {filtersExpanded ? "Less filters ▴" : "More filters ▾"}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <div className="sm:col-span-2">
             <label
               htmlFor="explorer-search"
@@ -345,7 +417,11 @@ export function IssuesExplorerClient({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="e.g. SEO-001, img, /checkout"
+              placeholder={
+                viewMode === "simple"
+                  ? "Search by topic, page URL, or rule code (e.g. meta, /pricing)"
+                  : "e.g. SEO-001, img, /checkout"
+              }
               className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2.5 text-xs font-mono-ledger"
             />
           </div>
@@ -366,13 +442,13 @@ export function IssuesExplorerClient({
               className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
             >
               <option value="all">All Categories</option>
-              <option value="seo">SEO</option>
-              <option value="performance">Performance</option>
+              <option value="seo">SEO &amp; Search</option>
+              <option value="performance">Speed &amp; Vitals</option>
               <option value="accessibility">Accessibility</option>
-              <option value="links">Links</option>
-              <option value="images">Images</option>
-              <option value="content">Content</option>
-              <option value="security">Security (Info)</option>
+              <option value="links">Broken Links</option>
+              <option value="images">Images &amp; Alt Text</option>
+              <option value="content">Content &amp; Clarity</option>
+              <option value="security">Security Headers (Info)</option>
             </select>
           </div>
 
@@ -391,7 +467,7 @@ export function IssuesExplorerClient({
               }
               className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
             >
-              <option value="all">All Severities</option>
+              <option value="all">All Priorities</option>
               <option value="critical">Critical</option>
               <option value="high">High</option>
               <option value="medium">Medium</option>
@@ -399,86 +475,102 @@ export function IssuesExplorerClient({
               <option value="info">Info</option>
             </select>
           </div>
-
-          <div>
-            <label
-              htmlFor="explorer-status"
-              className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
-            >
-              Status
-            </label>
-            <select
-              id="explorer-status"
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as FindingResolutionStatus | "all")
-              }
-              className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
-            >
-              <option value="all">All Statuses</option>
-              <option value="open">Open</option>
-              <option value="awaiting_verification">Awaiting Verification</option>
-              <option value="fixed">Fixed</option>
-              <option value="ignored">Ignored</option>
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="explorer-page"
-              className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
-            >
-              Page Route
-            </label>
-            <select
-              id="explorer-page"
-              value={pageFilter}
-              onChange={(e) => setPageFilter(e.target.value)}
-              className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
-            >
-              <option value="">All Pages ({pageOptions.length})</option>
-              {pageOptions.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t">
-          <div className="flex flex-wrap items-center gap-3 font-mono-ledger text-xs">
-            <label className="flex items-center gap-1.5">
-              <span className="text-[var(--ink-muted)] uppercase">Sort:</span>
+        {filtersExpanded && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t">
+            <div>
+              <label
+                htmlFor="explorer-status"
+                className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
+              >
+                Status
+              </label>
               <select
+                id="explorer-status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as FindingResolutionStatus | "all")
+                }
+                className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
+              >
+                <option value="all">All Statuses</option>
+                <option value="open">Open</option>
+                <option value="awaiting_verification">Awaiting Verification</option>
+                <option value="fixed">Fixed</option>
+                <option value="ignored">Ignored</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="explorer-page"
+                className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
+              >
+                Page Route
+              </label>
+              <select
+                id="explorer-page"
+                value={pageFilter}
+                onChange={(e) => setPageFilter(e.target.value)}
+                className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
+              >
+                <option value="">All Pages ({pageOptions.length})</option>
+                {pageOptions.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="explorer-sort"
+                className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
+              >
+                Sort
+              </label>
+              <select
+                id="explorer-sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortKey)}
                 aria-label="Sort findings"
-                className="border border-[var(--ink)] bg-[var(--paper)] px-2 py-1 rounded-[2px]"
+                className="w-full min-h-[38px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger rounded-[2px]"
               >
-                <option value="severity">Severity</option>
+                <option value="severity">Priority (High to Low)</option>
                 <option value="ruleId">Rule ID</option>
                 <option value="category">Category</option>
                 <option value="page">Page URL</option>
                 <option value="status">Resolution Status</option>
               </select>
-            </label>
+            </div>
 
-            <label className="flex items-center gap-1.5">
-              <span className="text-[var(--ink-muted)] uppercase">Group:</span>
+            <div>
+              <label
+                htmlFor="explorer-group"
+                className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
+              >
+                Group
+              </label>
               <select
+                id="explorer-group"
                 value={groupBy}
                 onChange={(e) => setGroupBy(e.target.value as GroupKey)}
                 aria-label="Group findings"
-                className="border border-[var(--ink)] bg-[var(--paper)] px-2 py-1 rounded-[2px]"
+                className="w-full min-h-[38px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger rounded-[2px]"
               >
-                <option value="none">Flat Table</option>
+                <option value="none">Flat List</option>
                 <option value="rule">By Rule ID</option>
                 <option value="category">By Category</option>
                 <option value="page">By Page Route</option>
               </select>
-            </label>
+            </div>
+          </div>
+        )}
 
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t">
+          <div className="flex flex-wrap items-center gap-3 font-mono-ledger text-xs">
             <span className="text-[var(--ink-muted)] tabular-nums">
               Showing {filtered.length} of {findings.length}
             </span>
@@ -496,9 +588,11 @@ export function IssuesExplorerClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <LedgerButton variant="secondary" onClick={handleCopyShareUrl}>
-              Copy Filter URL
-            </LedgerButton>
+            {filtersExpanded && (
+              <LedgerButton variant="secondary" onClick={handleCopyShareUrl}>
+                Copy Filter URL
+              </LedgerButton>
+            )}
             <LedgerButton variant="secondary" onClick={handleExportCsv}>
               Export CSV
             </LedgerButton>
@@ -685,36 +779,61 @@ export function IssuesExplorerClient({
                                 onChange={() => toggleRowCheck(item.id ?? item.ruleId)}
                               />
                             </td>
-                            <td className="p-2.5 align-top font-mono-ledger font-semibold whitespace-nowrap">
-                              <Link
-                                href={`/issues/${encodeURIComponent(item.ruleId)}${auditQuery}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="underline underline-offset-4 hover:text-[var(--signal)]"
-                              >
-                                {item.ruleId}
-                              </Link>
-                              {(linkedIssueBadges[item.ruleId]?.issueNumber ??
-                                item.githubIssueNumber) !== undefined && (
-                                <a
-                                  href={
-                                    linkedIssueBadges[item.ruleId]?.issueUrl ??
-                                    item.githubIssueUrl ??
-                                    "#"
-                                  }
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  title="Linked GitHub Issue"
-                                  className="ml-1.5 inline-block border border-[var(--ink)] bg-[var(--paper-elevated)] px-1 py-0.5 text-[10px] font-mono-ledger hover:text-[var(--signal)]"
-                                >
-                                  #
-                                  {linkedIssueBadges[item.ruleId]?.issueNumber ??
-                                    item.githubIssueNumber}
-                                </a>
-                              )}
-                              <span className="block text-[10px] font-normal text-[var(--ink-muted)] uppercase">
-                                {item.category}
-                              </span>
+                            <td className="p-2.5 align-top">
+                              {(() => {
+                                const ruleMeta = getRuleMeta(item.ruleId);
+                                const linkedIssue =
+                                  linkedIssueBadges[item.ruleId]?.issueNumber ??
+                                  item.githubIssueNumber;
+                                const linkedUrl =
+                                  linkedIssueBadges[item.ruleId]?.issueUrl ??
+                                  item.githubIssueUrl ??
+                                  "#";
+                                return (
+                                  <>
+                                    <div className="flex flex-wrap items-baseline gap-1.5">
+                                      <Link
+                                        href={`/issues/${encodeURIComponent(item.ruleId)}${auditQuery}`}
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--signal)]"
+                                      >
+                                        {viewMode === "simple" ? (
+                                          <>
+                                            <span>
+                                              {ruleMeta?.title ?? item.ruleId}
+                                            </span>
+                                            <span className="block font-mono-ledger text-[10px] font-normal text-[var(--ink-muted)] uppercase no-underline">
+                                              {item.ruleId} · {item.category} ·{" "}
+                                              {formatEffortLabel(item.effort)}
+                                            </span>
+                                          </>
+                                        ) : (
+                                          <span className="font-mono-ledger whitespace-nowrap">
+                                            {item.ruleId}
+                                          </span>
+                                        )}
+                                      </Link>
+                                      {linkedIssue !== undefined && (
+                                        <a
+                                          href={linkedUrl}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          onClick={(e) => e.stopPropagation()}
+                                          title="Linked GitHub Issue"
+                                          className="inline-block border border-[var(--ink)] bg-[var(--paper-elevated)] px-1 py-0.5 text-[10px] font-mono-ledger hover:text-[var(--signal)]"
+                                        >
+                                          #{linkedIssue}
+                                        </a>
+                                      )}
+                                    </div>
+                                    {viewMode === "developer" && (
+                                      <span className="block text-[10px] font-mono-ledger font-normal text-[var(--ink-muted)] uppercase">
+                                        {item.category}
+                                      </span>
+                                    )}
+                                  </>
+                                );
+                              })()}
                             </td>
                             <td className="p-2.5 align-top whitespace-nowrap">
                               <SeverityMark
@@ -771,8 +890,8 @@ export function IssuesExplorerClient({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                 <span className="font-mono-ledger text-xs uppercase tracking-wider text-[var(--ink-muted)]">
-                  EVIDENCE // {active.ruleId} (
-                  {(active.status ?? "open").replace("_", " ")})
+                  {viewMode === "simple" ? "FIX GUIDE" : "EVIDENCE"} {"//"}{" "}
+                  {active.ruleId} ({(active.status ?? "open").replace("_", " ")})
                   {(linkedIssueBadges[active.ruleId]?.issueNumber ??
                     active.githubIssueNumber) !== undefined && (
                     <a
@@ -820,7 +939,9 @@ export function IssuesExplorerClient({
                     href={`/issues/${encodeURIComponent(active.ruleId)}${auditQuery}`}
                     className="font-mono-ledger text-xs underline underline-offset-4 hover:text-[var(--signal)]"
                   >
-                    Full Detail Sheet →
+                    {viewMode === "simple"
+                      ? "Open Full Guide →"
+                      : "Full Detail Sheet →"}
                   </Link>
                 </div>
               </div>
@@ -840,7 +961,11 @@ export function IssuesExplorerClient({
                     ? `HOW TO FIX // ${active.ruleId}`
                     : `MARGIN NOTE // ${active.ruleId}`
                 }
-                title={`${active.category.toUpperCase()} · ${active.effort.toUpperCase()} EFFORT`}
+                title={
+                  viewMode === "simple"
+                    ? `${getRuleMeta(active.ruleId)?.title ?? active.category.toUpperCase()} · ${formatEffortLabel(active.effort)}`
+                    : `${active.category.toUpperCase()} · ${active.effort.toUpperCase()} EFFORT`
+                }
                 whyItMatters={active.whyItMatters}
                 howToFix={active.howToFix}
                 codePatch={viewMode === "developer" ? active.codePatch : undefined}
@@ -852,7 +977,7 @@ export function IssuesExplorerClient({
                 onClick={() => setDrawerOpen(true)}
                 className="w-full justify-center"
               >
-                Inspect in Drawer
+                {viewMode === "simple" ? "Open Larger Fix Guide" : "Inspect in Drawer"}
               </LedgerButton>
             </>
           )}
@@ -911,7 +1036,7 @@ export function IssuesExplorerClient({
               href={`/issues/${encodeURIComponent(active.ruleId)}${auditQuery}`}
               className="ledger-btn border border-[var(--ink)] px-3 py-2 font-mono-ledger text-xs uppercase rounded-[2px] block text-center bg-[var(--paper-elevated)]"
             >
-              Open Full Finding Detail, Verification &amp; Comments →
+              Open Full Fix Guide, Verification &amp; Comments →
             </Link>
           </div>
         )}

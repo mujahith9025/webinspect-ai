@@ -21,6 +21,13 @@ import type {
   FindingResolutionStatus,
 } from "@/types/inspection";
 
+function formatEffortLabel(effort: Finding["effort"]): string {
+  if (effort === "quick") return "Quick fix (~5 min)";
+  if (effort === "moderate") return "Moderate fix (~30 min)";
+  if (effort === "substantial") return "Larger change";
+  return effort;
+}
+
 export function FindingDetailClient({
   ruleId,
   auditId,
@@ -67,6 +74,7 @@ export function FindingDetailClient({
   const [commentBody, setCommentBody] = useState("");
   const [submittingComment, setSubmittingComment] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [showAllLocations, setShowAllLocations] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   if (!active) return null;
@@ -207,6 +215,9 @@ export function FindingDetailClient({
     routePath = "/";
   }
 
+  const visibleOccurrences =
+    occurrences.length > 5 && !showAllLocations ? occurrences.slice(0, 5) : occurrences;
+
   return (
     <div className="space-y-8">
       {isSample && (
@@ -224,7 +235,7 @@ export function FindingDetailClient({
           href={`/issues${auditQuery}`}
           className="underline underline-offset-4 hover:text-[var(--ink)]"
         >
-          Issues
+          Fix List
         </Link>{" "}
         / <span>{active.ruleId}</span>
       </nav>
@@ -252,8 +263,8 @@ export function FindingDetailClient({
               </a>
             )}
             <span className="font-mono-ledger text-xs text-[var(--ink-muted)]">
-              EFFORT: {active.effort.toUpperCase()} · {occurrences.length} AFFECTED{" "}
-              {occurrences.length === 1 ? "LOCATION" : "LOCATIONS"}
+              {formatEffortLabel(active.effort)} · {occurrences.length}{" "}
+              {occurrences.length === 1 ? "page" : "pages"}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
@@ -299,6 +310,23 @@ export function FindingDetailClient({
         </div>
       </header>
 
+      {/* Plain-English Quick Summary Strip */}
+      <section
+        aria-label="Plain-English fix overview"
+        className="border-l-2 border-l-[var(--ink)] border bg-[var(--paper-elevated)] px-4 py-3 rounded-[2px] flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p className="text-sm text-[var(--ink)] max-w-[70ch]">
+          <strong className="font-semibold">Why fix this:</strong> {active.whyItMatters}
+        </p>
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          className="lg:hidden ledger-btn border border-[var(--ink)] bg-[var(--paper)] px-3 py-1.5 font-mono-ledger text-xs uppercase tracking-wider self-start shrink-0 cursor-pointer"
+        >
+          View How to Fix &amp; AI Helper
+        </button>
+      </section>
+
       {/* Main Sheet (7 cols) + Right Margin Column (5 cols on desktop, Drawer on mobile) */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
         <div className="lg:col-span-7 space-y-6 min-w-0">
@@ -322,7 +350,7 @@ export function FindingDetailClient({
             <section className="border bg-[var(--paper)] p-4 rounded-[2px] space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-                  PLAIN-LANGUAGE EVIDENCE ON {routePath}
+                  WHAT WE FOUND ON {routePath}
                 </p>
                 <button
                   type="button"
@@ -341,12 +369,18 @@ export function FindingDetailClient({
             aria-labelledby="resolution-status-heading"
             className="border bg-[var(--paper)] p-4 rounded-[2px] space-y-4"
           >
-            <h2
-              id="resolution-status-heading"
-              className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
-            >
-              RESOLUTION STATUS &amp; VERIFICATION
-            </h2>
+            <div>
+              <h2
+                id="resolution-status-heading"
+                className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
+              >
+                RESOLUTION STATUS &amp; VERIFICATION
+              </h2>
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                Fixed this on your site? Re-check the live page or update its progress
+                status below.
+              </p>
+            </div>
 
             {active.verifyOutcome && (
               <div
@@ -464,7 +498,7 @@ export function FindingDetailClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {occurrences.map((occ, idx) => (
+                  {visibleOccurrences.map((occ, idx) => (
                     <tr
                       key={occ.id ?? `${occ.pageUrl}-${idx}`}
                       className={
@@ -496,6 +530,19 @@ export function FindingDetailClient({
                 </tbody>
               </table>
             </div>
+            {occurrences.length > 5 && (
+              <div className="border-t bg-[var(--paper-elevated)] px-4 py-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllLocations((prev) => !prev)}
+                  className="font-mono-ledger text-xs underline underline-offset-4 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  {showAllLocations
+                    ? "Show fewer pages"
+                    : `Show all ${occurrences.length} affected locations`}
+                </button>
+              </div>
+            )}
           </section>
 
           {/* Comments Thread */}
@@ -562,8 +609,16 @@ export function FindingDetailClient({
           className="hidden lg:block lg:col-span-5 space-y-4 lg:sticky lg:top-20"
         >
           <MarginNote
-            label={`MARGIN NOTE // ${active.ruleId}`}
-            title={`${active.category.toUpperCase()} · ${active.effort.toUpperCase()} EFFORT`}
+            label={
+              viewMode === "simple"
+                ? `HOW TO FIX // ${active.ruleId}`
+                : `MARGIN NOTE // ${active.ruleId}`
+            }
+            title={
+              viewMode === "simple"
+                ? formatEffortLabel(active.effort)
+                : `${active.category.toUpperCase()} · ${active.effort.toUpperCase()} EFFORT`
+            }
             whyItMatters={active.whyItMatters}
             howToFix={active.howToFix}
             codePatch={viewMode === "developer" ? active.codePatch : undefined}
@@ -582,12 +637,21 @@ export function FindingDetailClient({
       {/* Bottom Drawer on Mobile */}
       <LedgerDrawer
         open={drawerOpen}
-        title={`Margin Note — ${active.ruleId}`}
+        title={
+          viewMode === "simple"
+            ? `How to Fix — ${active.ruleId}`
+            : `Margin Note — ${active.ruleId}`
+        }
         onClose={() => setDrawerOpen(false)}
       >
         <div className="space-y-4">
           <MarginNote
-            title={active.ruleId}
+            label={
+              viewMode === "simple" ? `HOW TO FIX // ${active.ruleId}` : "MARGIN NOTE"
+            }
+            title={
+              viewMode === "simple" ? formatEffortLabel(active.effort) : active.ruleId
+            }
             whyItMatters={active.whyItMatters}
             howToFix={active.howToFix}
             codePatch={viewMode === "developer" ? active.codePatch : undefined}

@@ -6,6 +6,7 @@ import { GitHubIntegrationPanel } from "@/components/GitHubIntegrationPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LedgerToast } from "@/components/ledger/LedgerOverlays";
 import { ErrorState, LedgerButton } from "@/components/ledger/LedgerPrimitives";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 import type { MicrocopyNotice } from "@/lib/microcopy";
 
 export function SettingsClient({
@@ -16,6 +17,7 @@ export function SettingsClient({
   githubIssuesEnabled?: boolean;
 }) {
   const router = useRouter();
+  const { viewMode } = useWorkspaceView();
   const [maxPages, setMaxPages] = useState("25");
   const [respectRobots, setRespectRobots] = useState(true);
   const [toastOpen, setToastOpen] = useState(false);
@@ -108,10 +110,14 @@ export function SettingsClient({
               className="text-xs space-y-1 cursor-pointer"
             >
               <span className="block font-semibold text-[var(--ink)]">
-                Enforce robots.txt &amp; SSRF IP blocking
+                {viewMode === "simple"
+                  ? "Respect website crawler rules & safety limits"
+                  : "Enforce robots.txt & SSRF IP blocking"}
               </span>
               <span className="block text-[var(--ink-muted)]">
-                Blocked routes remain marked Not measured and never fake pass scores.
+                {viewMode === "simple"
+                  ? "Pages blocked by the site stay clearly marked 'Not measured' instead of guessing scores."
+                  : "Blocked routes remain marked Not measured and never fake pass scores."}
               </span>
             </label>
           </div>

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { LedgerButton } from "@/components/ledger/LedgerPrimitives";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 
 export interface AlertEventItem {
   id: string;
@@ -72,7 +73,10 @@ export function AlertInboxClient({
   initialDeliveries: DeliveryItem[];
   userEmail: string | null;
 }) {
+  const { viewMode } = useWorkspaceView();
   const [featureEnabled] = useState(initialFeatureEnabled);
+  const [showRawEvidenceJson, setShowRawEvidenceJson] = useState(false);
+  const [showDeliveryLog, setShowDeliveryLog] = useState(false);
   const [events, setEvents] = useState(initialEvents);
   const [rules, setRules] = useState(initialRules);
   const [channels, setChannels] = useState(initialChannels);
@@ -275,11 +279,18 @@ export function AlertInboxClient({
       <header className="border-b pb-5 flex flex-wrap items-baseline justify-between gap-4">
         <div>
           <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-            SHEET 14 // DATED LOGBOOK & CHANNELS
+            {viewMode === "simple"
+              ? "14 // ALERTS & NOTIFICATIONS"
+              : "SHEET 14 // DATED LOGBOOK & CHANNELS"}
           </p>
           <h1 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight">
-            Alert Logbook & Notification Channels
+            Alert Logbook &amp; Notification Channels
           </h1>
+          {viewMode === "simple" && (
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+              Review score drops or new urgent issues and choose where alerts are sent.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(["all", "unread", "digest"] as const).map((tab) => (
@@ -343,7 +354,9 @@ export function AlertInboxClient({
               id="logbook-heading"
               className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
             >
-              01 // CHRONOLOGICAL ALERT LOGBOOK ({filteredEvents.length})
+              {viewMode === "simple"
+                ? `01 // RECENT ALERTS (${filteredEvents.length})`
+                : `01 // CHRONOLOGICAL ALERT LOGBOOK (${filteredEvents.length})`}
             </h2>
           </div>
 
@@ -430,9 +443,55 @@ export function AlertInboxClient({
               <p className="text-[var(--ink-muted)] leading-relaxed">
                 {selectedEvent.summary}
               </p>
-              <pre className="border bg-[var(--paper)] p-3 font-mono-ledger text-[11px] overflow-x-auto max-h-60">
-                {JSON.stringify(selectedEvent.evidence, null, 2)}
-              </pre>
+              {viewMode === "simple" && !showRawEvidenceJson ? (
+                <div className="border bg-[var(--paper)] p-3 space-y-1.5">
+                  {Object.entries(selectedEvent.evidence ?? {}).length === 0 ? (
+                    <p className="text-[var(--ink-muted)] font-mono-ledger text-[11px]">
+                      No extra numeric details recorded.
+                    </p>
+                  ) : (
+                    <dl className="grid grid-cols-1 gap-1.5 font-mono-ledger text-[11px]">
+                      {Object.entries(selectedEvent.evidence ?? {}).map(([k, v]) => (
+                        <div
+                          key={k}
+                          className="flex flex-wrap justify-between gap-2 border-b last:border-b-0 pb-1 last:pb-0"
+                        >
+                          <dt className="uppercase text-[var(--ink-muted)]">
+                            {k.replace(/_/g, " ")}
+                          </dt>
+                          <dd className="text-[var(--ink)] font-semibold break-all">
+                            {typeof v === "object" && v !== null
+                              ? JSON.stringify(v)
+                              : String(v)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowRawEvidenceJson(true)}
+                    className="font-mono-ledger text-[10px] underline text-[var(--ink-muted)] hover:text-[var(--ink)] pt-1 cursor-pointer"
+                  >
+                    View raw JSON
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <pre className="border bg-[var(--paper)] p-3 font-mono-ledger text-[11px] overflow-x-auto max-h-60">
+                    {JSON.stringify(selectedEvent.evidence, null, 2)}
+                  </pre>
+                  {viewMode === "simple" && (
+                    <button
+                      type="button"
+                      onClick={() => setShowRawEvidenceJson(false)}
+                      className="font-mono-ledger text-[10px] underline text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      Show formatted summary
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 pt-2 border-t">
                 {selectedEvent.status === "unread" && (
                   <LedgerButton
@@ -470,7 +529,9 @@ export function AlertInboxClient({
             id="channels-heading"
             className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
           >
-            02 // NOTIFICATION CHANNELS (ENCRYPTED SECRETS & SIGNED WEBHOOKS)
+            {viewMode === "simple"
+              ? "02 // WHERE ALERTS ARE SENT"
+              : "02 // NOTIFICATION CHANNELS (ENCRYPTED SECRETS & SIGNED WEBHOOKS)"}
           </h2>
         </div>
 
@@ -638,7 +699,9 @@ export function AlertInboxClient({
             id="rules-heading"
             className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
           >
-            03 // ALERT THRESHOLD RULES (VERSION & COVERAGE GUARDED)
+            {viewMode === "simple"
+              ? "03 // WHEN TO TRIGGER AN ALERT"
+              : "03 // ALERT THRESHOLD RULES (VERSION & COVERAGE GUARDED)"}
           </h2>
         </div>
 
@@ -701,46 +764,60 @@ export function AlertInboxClient({
         </div>
       </section>
 
-      {/* Delivery Retry Log */}
+      {/* Delivery Retry Log (Collapsible in Simple View) */}
       <section
         aria-labelledby="delivery-log-heading"
         className="border bg-[var(--paper)] p-5 space-y-3"
       >
-        <div className="border-b pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             id="delivery-log-heading"
             className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
           >
-            04 // DELIVERY LOG ({deliveries.length})
+            {viewMode === "simple"
+              ? `04 // NOTIFICATION DELIVERY HISTORY (${deliveries.length})`
+              : `04 // DELIVERY LOG (${deliveries.length})`}
           </h2>
+          {viewMode === "simple" && (
+            <button
+              type="button"
+              aria-expanded={showDeliveryLog}
+              onClick={() => setShowDeliveryLog((prev) => !prev)}
+              className="border px-2.5 py-1 font-mono-ledger text-[11px] uppercase hover:bg-[var(--paper-elevated)] cursor-pointer"
+            >
+              {showDeliveryLog ? "Hide log ▴" : "View delivery log ▾"}
+            </button>
+          )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse font-mono-ledger text-xs">
-            <thead>
-              <tr className="border-b text-[var(--ink-muted)] uppercase">
-                <th className="py-2 pr-3">Channel</th>
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3">Attempts</th>
-                <th className="py-2 pr-3">HTTP</th>
-                <th className="py-2">Detail</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {deliveries.map((d) => (
-                <tr key={d.id}>
-                  <td className="py-2 pr-3 uppercase">{d.channel_type}</td>
-                  <td className="py-2 pr-3">{d.status}</td>
-                  <td className="py-2 pr-3">{d.attempt_count}</td>
-                  <td className="py-2 pr-3">{d.http_status ?? "—"}</td>
-                  <td className="py-2 text-[var(--ink-muted)]">
-                    {d.error_message ?? "Delivered"}
-                  </td>
+        {(viewMode === "developer" || showDeliveryLog) && (
+          <div className="border-t pt-3 overflow-x-auto">
+            <table className="w-full text-left border-collapse font-mono-ledger text-xs">
+              <thead>
+                <tr className="border-b text-[var(--ink-muted)] uppercase">
+                  <th className="py-2 pr-3">Channel</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">Attempts</th>
+                  <th className="py-2 pr-3">HTTP</th>
+                  <th className="py-2">Detail</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y">
+                {deliveries.map((d) => (
+                  <tr key={d.id}>
+                    <td className="py-2 pr-3 uppercase">{d.channel_type}</td>
+                    <td className="py-2 pr-3">{d.status}</td>
+                    <td className="py-2 pr-3">{d.attempt_count}</td>
+                    <td className="py-2 pr-3">{d.http_status ?? "—"}</td>
+                    <td className="py-2 text-[var(--ink-muted)]">
+                      {d.error_message ?? "Delivered"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

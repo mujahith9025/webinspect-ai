@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 import {
   hasOrgPermission,
   ORG_ROLES,
@@ -129,8 +130,11 @@ export function TeamWorkspaceClient({
   featureEnabled: boolean;
 }) {
   const router = useRouter();
+  const { viewMode } = useWorkspaceView();
   const [organizations, setOrganizations] =
     useState<OrganizationMembershipSummary[]>(initialOrgs);
+  const [showQuotaEditor, setShowQuotaEditor] = useState(false);
+  const [showGovernanceSection, setShowGovernanceSection] = useState(false);
   const [activeOrgId, setActiveOrgId] = useState<string | null>(initialActiveOrgId);
   const [personalProjects, setPersonalProjects] = useState<PersonalProjectOption[]>(
     initialPersonalProjects
@@ -706,7 +710,13 @@ export function TeamWorkspaceClient({
             ))}
           </select>
           <p className="font-mono-ledger text-[11px] text-[var(--ink-muted)]">
-            Stored in signed HttpOnly cookie <code>wi_active_org</code>.{" "}
+            {viewMode === "simple" ? (
+              "Switch workspaces anytime. "
+            ) : (
+              <>
+                Stored in signed HttpOnly cookie <code>wi_active_org</code>.{" "}
+              </>
+            )}
             <Link href="/portfolio" className="underline text-[var(--ink)]">
               Open Portfolio Register →
             </Link>
@@ -812,53 +822,73 @@ export function TeamWorkspaceClient({
                   limit={usage.monthlyAiEnquiryLimit}
                 />
               </div>
-              {canManageQuotas && (
-                <form
-                  onSubmit={handleUpdateQuotas}
-                  className="border-t p-4 flex flex-wrap items-end gap-3"
-                >
-                  <div>
-                    <label
-                      htmlFor="quota-audits"
-                      className="block font-mono-ledger text-[11px] uppercase text-[var(--ink-muted)]"
-                    >
-                      Monthly Audits Cap
-                    </label>
-                    <input
-                      id="quota-audits"
-                      type="number"
-                      min={1}
-                      max={10000}
-                      value={quotaAudits}
-                      onChange={(e) => setQuotaAudits(e.target.value)}
-                      className="min-h-[38px] w-32 border bg-[var(--paper)] px-2 font-mono-ledger text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="quota-ai"
-                      className="block font-mono-ledger text-[11px] uppercase text-[var(--ink-muted)]"
-                    >
-                      Monthly AI Cap
-                    </label>
-                    <input
-                      id="quota-ai"
-                      type="number"
-                      min={1}
-                      max={50000}
-                      value={quotaAi}
-                      onChange={(e) => setQuotaAi(e.target.value)}
-                      className="min-h-[38px] w-32 border bg-[var(--paper)] px-2 font-mono-ledger text-xs"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="ledger-btn min-h-[38px] border bg-[var(--paper)] px-3 font-mono-ledger text-xs uppercase hover:bg-[var(--paper-elevated)]"
+              {canManageQuotas &&
+                (viewMode === "developer" || showQuotaEditor ? (
+                  <form
+                    onSubmit={handleUpdateQuotas}
+                    className="border-t p-4 flex flex-wrap items-end gap-3"
                   >
-                    Save Quotas
-                  </button>
-                </form>
-              )}
+                    <div>
+                      <label
+                        htmlFor="quota-audits"
+                        className="block font-mono-ledger text-[11px] uppercase text-[var(--ink-muted)]"
+                      >
+                        Monthly Audits Cap
+                      </label>
+                      <input
+                        id="quota-audits"
+                        type="number"
+                        min={1}
+                        max={10000}
+                        value={quotaAudits}
+                        onChange={(e) => setQuotaAudits(e.target.value)}
+                        className="min-h-[38px] w-32 border bg-[var(--paper)] px-2 font-mono-ledger text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="quota-ai"
+                        className="block font-mono-ledger text-[11px] uppercase text-[var(--ink-muted)]"
+                      >
+                        Monthly AI Cap
+                      </label>
+                      <input
+                        id="quota-ai"
+                        type="number"
+                        min={1}
+                        max={50000}
+                        value={quotaAi}
+                        onChange={(e) => setQuotaAi(e.target.value)}
+                        className="min-h-[38px] w-32 border bg-[var(--paper)] px-2 font-mono-ledger text-xs"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="ledger-btn min-h-[38px] border bg-[var(--paper)] px-3 font-mono-ledger text-xs uppercase hover:bg-[var(--paper-elevated)] cursor-pointer"
+                    >
+                      Save Quotas
+                    </button>
+                    {viewMode === "simple" && (
+                      <button
+                        type="button"
+                        onClick={() => setShowQuotaEditor(false)}
+                        className="min-h-[38px] px-2 font-mono-ledger text-xs underline text-[var(--ink-muted)] cursor-pointer"
+                      >
+                        Hide
+                      </button>
+                    )}
+                  </form>
+                ) : (
+                  <div className="border-t px-4 py-2.5 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShowQuotaEditor(true)}
+                      className="font-mono-ledger text-xs underline underline-offset-4 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      Adjust monthly limits ▾
+                    </button>
+                  </div>
+                ))}
             </section>
           )}
 
@@ -1369,152 +1399,198 @@ export function TeamWorkspaceClient({
               </div>
             </div>
 
-            <div className="border bg-[var(--paper)] p-5 space-y-4">
-              <div className="border-b pb-3">
-                <h2 className="text-base font-semibold">Organization Activity Log</h2>
-                <p className="text-xs text-[var(--ink-muted)]">
-                  Audit trail of memberships, migrations, folder grants, and tasks.
-                </p>
-              </div>
-              <div className="max-h-80 overflow-y-auto divide-y font-mono-ledger text-[11px]">
-                {activityLogs.length === 0 ? (
-                  <p className="py-3 text-[var(--ink-muted)]">
-                    No activity recorded yet.
-                  </p>
-                ) : (
-                  activityLogs.map((log) => (
-                    <div key={log.id} className="py-2 flex justify-between gap-3">
-                      <span>
-                        <strong>{log.action}</strong> — {log.target_label}
-                      </span>
-                      <span className="text-[var(--ink-muted)] shrink-0">
-                        {formatIsoDate(log.created_at)}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* Permission Matrix Reference + Export + Ownership Transfer + Delete */}
-          <section className="border bg-[var(--paper)] p-5 space-y-6">
-            <div className="border-b pb-3">
-              <h2 className="text-base font-semibold">
-                Role Permission Matrix &amp; Organization Lifecycle
-              </h2>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Enforced at database Row Level Security, Storage bucket policy, API
-                route, and Ask Your Audit tool layers.
-              </p>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left font-mono-ledger text-[11px]">
-                <thead>
-                  <tr className="border-b text-[var(--ink-muted)] uppercase">
-                    <th className="py-2 pr-3">Role</th>
-                    <th className="py-2 pr-3">Folders Visible</th>
-                    <th className="py-2 pr-3">Run Audits / Edit Findings</th>
-                    <th className="py-2 pr-3">Tasks &amp; Comments</th>
-                    <th className="py-2 pr-3">Members &amp; Quotas</th>
-                    <th className="py-2">Transfer / Delete Org</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ORG_ROLES.map((r) => {
-                    const p = ROLE_PERMISSIONS[r];
-                    return (
-                      <tr key={r} className="border-b last:border-b-0">
-                        <td className="py-2 pr-3 font-semibold">{r}</td>
-                        <td className="py-2 pr-3">
-                          {p.readAssignedFoldersOnly
-                            ? "Assigned only"
-                            : "All org folders"}
-                        </td>
-                        <td className="py-2 pr-3">
-                          {p.runAudits ? "Yes" : "No (Read-only)"}
-                        </td>
-                        <td className="py-2 pr-3">{p.manageTasks ? "Yes" : "No"}</td>
-                        <td className="py-2 pr-3">{p.manageMembers ? "Yes" : "No"}</td>
-                        <td className="py-2">{p.deleteOrg ? "Owner only" : "No"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {(canExportOrg || canTransferOwnership || canDeleteOrg) && (
-              <div className="grid gap-4 lg:grid-cols-3 border-t pt-4">
-                {canExportOrg && (
-                  <div className="space-y-2">
-                    <p className="font-mono-ledger text-[11px] uppercase text-[var(--ink-muted)]">
-                      Export Organization Archive
+            {/* Activity Log & Org Governance (Collapsed by default in Simple View) */}
+            <div className="space-y-4">
+              {viewMode === "simple" && (
+                <div className="border bg-[var(--paper-elevated)] p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-semibold">
+                      Activity Log &amp; Organization Governance
+                    </h2>
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      View audit trail ({activityLogs.length} entries), role
+                      permissions, archive export, ownership transfer, or delete
+                      organization.
                     </p>
-                    <a
-                      href={`/api/orgs/${activeOrgId}/export`}
-                      download
-                      className="ledger-btn inline-flex min-h-[38px] items-center border bg-[var(--paper)] px-3 font-mono-ledger text-xs uppercase hover:bg-[var(--paper-elevated)]"
-                    >
-                      Download JSON Archive
-                    </a>
                   </div>
-                )}
+                  <button
+                    type="button"
+                    aria-expanded={showGovernanceSection}
+                    onClick={() => setShowGovernanceSection((prev) => !prev)}
+                    className="min-h-[38px] border border-[var(--ink)] bg-[var(--paper)] px-3 font-mono-ledger text-xs uppercase hover:bg-[var(--paper-elevated)] cursor-pointer"
+                  >
+                    {showGovernanceSection
+                      ? "Hide activity & settings ▴"
+                      : "Activity log & org settings ▾"}
+                  </button>
+                </div>
+              )}
 
-                {canTransferOwnership && (
-                  <form onSubmit={handleTransferOwnership} className="space-y-2">
-                    <p className="font-mono-ledger text-[11px] uppercase text-[var(--ink-muted)]">
-                      Transfer Ownership
-                    </p>
-                    <div className="flex gap-2">
-                      <select
-                        value={transferTargetId}
-                        onChange={(e) => setTransferTargetId(e.target.value)}
-                        className="min-h-[38px] flex-1 border bg-[var(--paper)] px-2 text-xs"
-                      >
-                        <option value="">Select member…</option>
-                        {nonOwnerMembers.map((m) => (
-                          <option key={m.userId} value={m.userId}>
-                            {m.email ?? m.fullName ?? m.userId}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="submit"
-                        disabled={!transferTargetId}
-                        className="ledger-btn min-h-[38px] border bg-[var(--paper)] px-3 font-mono-ledger text-xs uppercase disabled:opacity-40"
-                      >
-                        Transfer
-                      </button>
+              {(viewMode === "developer" || showGovernanceSection) && (
+                <>
+                  <div className="border bg-[var(--paper)] p-5 space-y-4">
+                    <div className="border-b pb-3">
+                      <h2 className="text-base font-semibold">
+                        Organization Activity Log
+                      </h2>
+                      <p className="text-xs text-[var(--ink-muted)]">
+                        Audit trail of memberships, migrations, folder grants, and
+                        tasks.
+                      </p>
                     </div>
-                  </form>
-                )}
+                    <div className="max-h-80 overflow-y-auto divide-y font-mono-ledger text-[11px]">
+                      {activityLogs.length === 0 ? (
+                        <p className="py-3 text-[var(--ink-muted)]">
+                          No activity recorded yet.
+                        </p>
+                      ) : (
+                        activityLogs.map((log) => (
+                          <div key={log.id} className="py-2 flex justify-between gap-3">
+                            <span>
+                              <strong>{log.action}</strong> — {log.target_label}
+                            </span>
+                            <span className="text-[var(--ink-muted)] shrink-0">
+                              {formatIsoDate(log.created_at)}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
 
-                {canDeleteOrg && (
-                  <form onSubmit={handleDeleteOrganization} className="space-y-2">
-                    <p className="font-mono-ledger text-[11px] uppercase text-[var(--signal)]">
-                      Delete Organization
-                    </p>
-                    <div className="flex gap-2">
-                      <input
-                        value={deleteConfirmName}
-                        onChange={(e) => setDeleteConfirmName(e.target.value)}
-                        placeholder={`Type "${orgName}" to confirm`}
-                        className="min-h-[38px] flex-1 border bg-[var(--paper)] px-2 text-xs"
-                      />
-                      <button
-                        type="submit"
-                        disabled={deleteConfirmName.trim() !== orgName}
-                        className="ledger-btn min-h-[38px] border border-[var(--signal)] text-[var(--signal)] px-3 font-mono-ledger text-xs uppercase disabled:opacity-40"
-                      >
-                        Delete
-                      </button>
+                  <div className="border bg-[var(--paper)] p-5 space-y-6">
+                    <div className="border-b pb-3">
+                      <h2 className="text-base font-semibold">
+                        Role Permission Matrix &amp; Organization Lifecycle
+                      </h2>
+                      <p className="text-xs text-[var(--ink-muted)]">
+                        Enforced at database Row Level Security, Storage bucket policy,
+                        API route, and Ask Your Audit tool layers.
+                      </p>
                     </div>
-                  </form>
-                )}
-              </div>
-            )}
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left font-mono-ledger text-[11px]">
+                        <thead>
+                          <tr className="border-b text-[var(--ink-muted)] uppercase">
+                            <th className="py-2 pr-3">Role</th>
+                            <th className="py-2 pr-3">Folders Visible</th>
+                            <th className="py-2 pr-3">Run Audits / Edit Findings</th>
+                            <th className="py-2 pr-3">Tasks &amp; Comments</th>
+                            <th className="py-2 pr-3">Members &amp; Quotas</th>
+                            <th className="py-2">Transfer / Delete Org</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {ORG_ROLES.map((r) => {
+                            const p = ROLE_PERMISSIONS[r];
+                            return (
+                              <tr key={r} className="border-b last:border-b-0">
+                                <td className="py-2 pr-3 font-semibold">{r}</td>
+                                <td className="py-2 pr-3">
+                                  {p.readAssignedFoldersOnly
+                                    ? "Assigned only"
+                                    : "All org folders"}
+                                </td>
+                                <td className="py-2 pr-3">
+                                  {p.runAudits ? "Yes" : "No (Read-only)"}
+                                </td>
+                                <td className="py-2 pr-3">
+                                  {p.manageTasks ? "Yes" : "No"}
+                                </td>
+                                <td className="py-2 pr-3">
+                                  {p.manageMembers ? "Yes" : "No"}
+                                </td>
+                                <td className="py-2">
+                                  {p.deleteOrg ? "Owner only" : "No"}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {(canExportOrg || canTransferOwnership || canDeleteOrg) && (
+                      <div className="grid gap-4 lg:grid-cols-3 border-t pt-4">
+                        {canExportOrg && (
+                          <div className="space-y-2">
+                            <p className="font-mono-ledger text-[11px] uppercase text-[var(--ink-muted)]">
+                              Export Organization Archive
+                            </p>
+                            <a
+                              href={`/api/orgs/${activeOrgId}/export`}
+                              download
+                              className="ledger-btn inline-flex min-h-[38px] items-center border bg-[var(--paper)] px-3 font-mono-ledger text-xs uppercase hover:bg-[var(--paper-elevated)]"
+                            >
+                              Download JSON Archive
+                            </a>
+                          </div>
+                        )}
+
+                        {canTransferOwnership && (
+                          <form
+                            onSubmit={handleTransferOwnership}
+                            className="space-y-2"
+                          >
+                            <p className="font-mono-ledger text-[11px] uppercase text-[var(--ink-muted)]">
+                              Transfer Ownership
+                            </p>
+                            <div className="flex gap-2">
+                              <select
+                                value={transferTargetId}
+                                onChange={(e) => setTransferTargetId(e.target.value)}
+                                className="min-h-[38px] flex-1 border bg-[var(--paper)] px-2 text-xs"
+                              >
+                                <option value="">Select member…</option>
+                                {nonOwnerMembers.map((m) => (
+                                  <option key={m.userId} value={m.userId}>
+                                    {m.email ?? m.fullName ?? m.userId}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="submit"
+                                disabled={!transferTargetId}
+                                className="ledger-btn min-h-[38px] border bg-[var(--paper)] px-3 font-mono-ledger text-xs uppercase disabled:opacity-40"
+                              >
+                                Transfer
+                              </button>
+                            </div>
+                          </form>
+                        )}
+
+                        {canDeleteOrg && (
+                          <form
+                            onSubmit={handleDeleteOrganization}
+                            className="space-y-2"
+                          >
+                            <p className="font-mono-ledger text-[11px] uppercase text-[var(--signal)]">
+                              Delete Organization
+                            </p>
+                            <div className="flex gap-2">
+                              <input
+                                value={deleteConfirmName}
+                                onChange={(e) => setDeleteConfirmName(e.target.value)}
+                                placeholder={`Type "${orgName}" to confirm`}
+                                className="min-h-[38px] flex-1 border bg-[var(--paper)] px-2 text-xs"
+                              />
+                              <button
+                                type="submit"
+                                disabled={deleteConfirmName.trim() !== orgName}
+                                className="ledger-btn min-h-[38px] border border-[var(--signal)] text-[var(--signal)] px-3 font-mono-ledger text-xs uppercase disabled:opacity-40"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </section>
         </>
       )}

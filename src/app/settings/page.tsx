@@ -114,14 +114,14 @@ export default function SettingsPage() {
         <header className="border-b pb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-              08 // WORKSPACE SETTINGS &amp; TELEMETRY
+              08 // SETTINGS &amp; PRIVACY
             </p>
             <h1 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight">
               Ledger Preferences &amp; Integration Status
             </h1>
             <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
-              Switch between Paper and Carbon surfaces, manage account data, and verify
-              real server environment readiness.
+              Switch between Paper (light) and Carbon (dark) themes, manage account
+              data, connect GitHub, and control optional anonymized data collection.
             </p>
           </div>
 

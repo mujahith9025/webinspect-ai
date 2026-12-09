@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LedgerButton } from "@/components/ledger/LedgerPrimitives";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 
 export interface ScheduleProjectItem {
   id: string;
@@ -132,6 +133,7 @@ export function SchedulesCalendarClient({
   calendarMonthIdx: number;
   monthHeading: string;
 }) {
+  const { viewMode } = useWorkspaceView();
   const [featureEnabled] = useState(initialFeatureEnabled);
   const [schedules, setSchedules] = useState(initialSchedules);
   const [runs, setRuns] = useState(initialRuns);
@@ -290,18 +292,30 @@ export function SchedulesCalendarClient({
       <header className="border-b pb-5 flex flex-wrap items-baseline justify-between gap-4">
         <div>
           <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-            SHEET 13 // SCHEDULED AUDITS
+            {viewMode === "simple"
+              ? "13 // AUTOMATED CHECKS"
+              : "SHEET 13 // SCHEDULED AUDITS"}
           </p>
           <h1 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight">
-            Scheduled Audits & Calendar
+            Scheduled Audits &amp; Calendar
           </h1>
+          {viewMode === "simple" && (
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+              Automatically re-check your websites daily, weekly, or monthly on your
+              local schedule.
+            </p>
+          )}
         </div>
         <div className="font-mono-ledger text-xs flex flex-wrap items-center gap-3">
+          {viewMode === "developer" && (
+            <span className="border px-2.5 py-1 bg-[var(--paper-elevated)]">
+              Active Flag: {featureEnabled ? "ON" : "OFF"}
+            </span>
+          )}
           <span className="border px-2.5 py-1 bg-[var(--paper-elevated)]">
-            Active Flag: {featureEnabled ? "ON" : "OFF"}
-          </span>
-          <span className="border px-2.5 py-1 bg-[var(--paper-elevated)]">
-            Quota: {quota.used}/{quota.max} active
+            {viewMode === "simple"
+              ? `Active schedules: ${quota.used} of ${quota.max}`
+              : `Quota: ${quota.used}/${quota.max} active`}
           </span>
         </div>
       </header>
@@ -356,7 +370,9 @@ export function SchedulesCalendarClient({
             id="sched-config-heading"
             className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
           >
-            01 // CADENCE & TIMEZONE CONFIGURATION
+            {viewMode === "simple"
+              ? "01 // SCHEDULE SETTINGS"
+              : "01 // CADENCE & TIMEZONE CONFIGURATION"}
           </h2>
           {activeSchedule?.next_run_at && activeSchedule.is_active && (
             <span className="font-mono-ledger text-xs">
@@ -417,7 +433,9 @@ export function SchedulesCalendarClient({
           </div>
 
           <label className="block space-y-1.5 text-xs font-mono-ledger">
-            <span className="uppercase text-[var(--ink-muted)]">Time Zone (IANA)</span>
+            <span className="uppercase text-[var(--ink-muted)]">
+              {viewMode === "simple" ? "Time Zone" : "Time Zone (IANA)"}
+            </span>
             <select
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
@@ -498,7 +516,9 @@ export function SchedulesCalendarClient({
           )}
 
           <label className="block space-y-1.5 text-xs font-mono-ledger">
-            <span className="uppercase text-[var(--ink-muted)]">Missed-Run Policy</span>
+            <span className="uppercase text-[var(--ink-muted)]">
+              {viewMode === "simple" ? "If a run is delayed" : "Missed-Run Policy"}
+            </span>
             <select
               value={missedPolicy}
               onChange={(e) =>
@@ -508,9 +528,15 @@ export function SchedulesCalendarClient({
               className="w-full min-h-[42px] border border-[var(--rule)] bg-[var(--paper)] px-3 py-2 text-sm"
             >
               <option value="coalesce_latest">
-                Coalesce to latest missed slot (no burst)
+                {viewMode === "simple"
+                  ? "Run once for the latest slot (recommended)"
+                  : "Coalesce to latest missed slot (no burst)"}
               </option>
-              <option value="skip">Skip runs overdue past 2 hours</option>
+              <option value="skip">
+                {viewMode === "simple"
+                  ? "Skip if delayed more than 2 hours"
+                  : "Skip runs overdue past 2 hours"}
+              </option>
             </select>
           </label>
         </div>
@@ -572,7 +598,9 @@ export function SchedulesCalendarClient({
             id="calendar-sheet-heading"
             className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]"
           >
-            02 // RULED CALENDAR SHEET — {monthHeading}
+            {viewMode === "simple"
+              ? `02 // MONTHLY CHECK CALENDAR — ${monthHeading}`
+              : `02 // RULED CALENDAR SHEET — ${monthHeading}`}
           </h2>
           <Link
             href="/alerts"

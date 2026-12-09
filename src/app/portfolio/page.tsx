@@ -113,15 +113,14 @@ export default function PortfolioPage({
         <header className="border-b pb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-              18 // CLIENT PORTFOLIO REGISTER
+              18 // CLIENT PORTFOLIO
             </p>
             <h1 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight">
               Client Portfolio Register
             </h1>
             <p className="mt-2 text-sm text-[var(--ink-muted)] max-w-2xl">
-              One ruled line per client folder: miniature Site Core health spectrum,
-              overall score, audit change, critical count, next scheduled audit, and
-              open tasks enforced by tenant and client-folder Row Level Security.
+              See every client folder in one calm table—health score, recent change,
+              urgent issues, next scheduled check, and open tasks.
             </p>
           </div>
         </header>

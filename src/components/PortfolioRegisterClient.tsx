@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState } from "react";
 import { MiniatureSiteCore } from "@/components/MiniatureSiteCore";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 import type { OrgRole } from "@/features/orgs/schemas";
 import type {
   OrganizationMembershipSummary,
@@ -56,6 +57,7 @@ export function PortfolioRegisterClient({
   featureEnabled: boolean;
 }) {
   const router = useRouter();
+  const { viewMode } = useWorkspaceView();
   const [selectedOrgId, setSelectedOrgId] = useState<string>(activeOrgId ?? "personal");
   const [switching, setSwitching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -400,7 +402,9 @@ export function PortfolioRegisterClient({
             </div>
 
             <p className="font-mono-ledger text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-              Ruled Portfolio Register · Click header to sort
+              {viewMode === "simple"
+                ? "Click any column header to sort"
+                : "Ruled Portfolio Register · Click header to sort"}
             </p>
           </div>
 

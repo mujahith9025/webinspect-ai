@@ -671,6 +671,38 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
       expect(readinessSource).toContain("AI readiness quick summary");
       expect(readinessSource).toContain("robots.txt Draft Helper");
       expect(readinessSource).toContain("useWorkspaceView");
+
+      const teamSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/TeamWorkspaceClient.tsx"),
+        "utf8"
+      );
+      expect(teamSource).toContain("Activity log & org settings");
+      expect(teamSource).toContain("Adjust monthly limits");
+
+      const schedSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/SchedulesCalendarClient.tsx"),
+        "utf8"
+      );
+      expect(schedSource).toContain("01 // SCHEDULE SETTINGS");
+
+      const alertSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/AlertInboxClient.tsx"),
+        "utf8"
+      );
+      expect(alertSource).toContain("View delivery log");
+      expect(alertSource).toContain("View raw JSON");
+
+      const mlGateSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/MlConsentAndDataGatePanel.tsx"),
+        "utf8"
+      );
+      expect(mlGateSource).toContain("Dataset readiness & model metrics");
+
+      const sysHealthSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/SystemReadinessTable.tsx"),
+        "utf8"
+      );
+      expect(sysHealthSource).toContain("Inspect diagnostics");
     });
   });
 });

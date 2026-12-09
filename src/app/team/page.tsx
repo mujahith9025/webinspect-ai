@@ -109,15 +109,14 @@ export default function TeamPage({
         <header className="border-b pb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-              19 // TEAM, FOLDERS, TASKS &amp; QUOTAS
+              19 // TEAMS &amp; CLIENT FOLDERS
             </p>
             <h1 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight">
               Teams &amp; Client Folders
             </h1>
             <p className="mt-2 text-sm text-[var(--ink-muted)] max-w-2xl">
-              Organize client portfolios with role-based memberships, scoped client
-              folders, safe personal-to-org project migration, due-dated tasks, and free
-              plan quota governance.
+              Organize client websites into shared folders, invite teammates with
+              role-based access, move personal projects safely, and track fix tasks.
             </p>
           </div>
         </header>

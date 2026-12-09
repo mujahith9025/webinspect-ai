@@ -144,9 +144,10 @@ test.describe("Phase 14 — Release Hardening, Security Headers, UI Critique & V
   }) => {
     test.setTimeout(120_000);
 
-    // 1. Verify V1 core routes cleanly with default V2 flags ON (links visible)
+    // 1. Verify V1 core routes cleanly with default V2 flags ON (links visible in More views)
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/overview?sample=1", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /More views/i }).click();
     await expect(page.getByRole("link", { name: "Site Structure Map" })).toBeVisible();
     await expect(page.getByRole("link", { name: "AI Search Readiness" })).toBeVisible();
 
@@ -206,6 +207,7 @@ test.describe("Phase 14 — Release Hardening, Security Headers, UI Critique & V
 
       // V2 actions are cleanly omitted from Overview & Issues when flags are OFF
       await page.goto(`${origin}/overview?sample=1`, { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: /More views/i }).click();
       await expect(page.getByRole("link", { name: "Site Structure Map" })).toHaveCount(
         0
       );

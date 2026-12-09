@@ -611,6 +611,14 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
       expect(liveStreamSource).toContain("buildLiveProgressSteps");
       expect(liveStreamSource).toContain("Save Check &amp; Sign In");
       expect(liveStreamSource).toContain("View Summary & Fix Plan");
+
+      const overviewSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/OverviewWorkspaceClient.tsx"),
+        "utf8"
+      );
+      expect(overviewSource).toContain("buildHealthVerdict");
+      expect(overviewSource).toContain("LedgerTabs");
+      expect(overviewSource).toContain("More views");
     });
   });
 });

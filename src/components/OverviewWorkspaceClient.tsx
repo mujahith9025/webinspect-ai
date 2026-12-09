@@ -15,8 +15,13 @@ import {
   MarginNote,
   type LedgerColumn,
 } from "@/components/ledger/LedgerDataDisplay";
-import { LedgerDrawer, LedgerToast } from "@/components/ledger/LedgerOverlays";
 import {
+  LedgerDrawer,
+  LedgerTabs,
+  LedgerToast,
+} from "@/components/ledger/LedgerOverlays";
+import {
+  EmptyState,
   LedgerButton,
   NotMeasuredBadge,
   PartialState,
@@ -52,6 +57,28 @@ function formatDuration(startedAt: string | null, completedAt: string | null): s
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
+function buildHealthVerdict(overallScore: number | null, topCount: number): string {
+  if (overallScore === null) {
+    return "Partial check recorded — review measured areas and checks below.";
+  }
+  if (overallScore >= 85) {
+    return topCount > 0
+      ? "Looking strong — finish the top priority fixes below to keep pages fast and clear."
+      : "Looking strong — all priority categories are in good health.";
+  }
+  if (overallScore >= 65) {
+    return "Good foundation — tackling your top priority fixes below will lift speed, search reach, and clarity.";
+  }
+  return "Needs attention — start with Fix #1 below for the highest visitor and search impact.";
+}
+
+function formatEffortLabel(effort: string): string {
+  if (effort === "small") return "Quick fix";
+  if (effort === "medium") return "Medium fix";
+  if (effort === "large") return "Larger fix";
+  return `${effort} effort`;
+}
+
 export function OverviewWorkspaceClient({
   run,
   audit,
@@ -83,6 +110,8 @@ export function OverviewWorkspaceClient({
   );
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const [activeDetailTab, setActiveDetailTab] = useState("pages");
   const [rerunning, setRerunning] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -323,7 +352,7 @@ export function OverviewWorkspaceClient({
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {audit && (
             <LedgerButton variant="primary" disabled={rerunning} onClick={handleRerun}>
               {rerunning ? "Queueing Re-run..." : "Re-run Audit"}
@@ -331,14 +360,50 @@ export function OverviewWorkspaceClient({
           )}
           <Link
             href={`/issues${auditQuery}`}
-            className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+            className={
+              audit
+                ? "ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+                : "ledger-btn min-h-[44px] inline-flex items-center border border-[var(--signal)] bg-[var(--signal)] text-[var(--signal-ink)] px-4 py-2 font-mono-ledger text-xs font-semibold uppercase tracking-wider hover:opacity-90"
+            }
           >
-            Open Issue Explorer ({openCount})
+            {viewMode === "simple"
+              ? `Fix List (${openCount})`
+              : `Open Issue Explorer (${openCount})`}
+          </Link>
+          {askYourAuditEnabled && (
+            <Link
+              href={`/ask${auditQuery}`}
+              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+            >
+              {viewMode === "simple" ? "Ask AI" : "Ask Your Audit"}
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setMoreActionsOpen((prev) => !prev)}
+            aria-expanded={moreActionsOpen}
+            className="ledger-btn border border-[var(--rule)] bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:border-[var(--ink)] hover:bg-[var(--paper-elevated)] cursor-pointer"
+          >
+            More views {moreActionsOpen ? "▴" : "▾"}
+          </button>
+        </div>
+      </section>
+
+      {moreActionsOpen && (
+        <nav
+          aria-label="Additional report views"
+          className="border bg-[var(--paper-elevated)] px-4 py-3 rounded-[2px] flex flex-wrap items-center gap-2"
+        >
+          <Link
+            href={`/reports${auditQuery}`}
+            className="ledger-btn border bg-[var(--paper)] px-3 py-1.5 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--paper)]"
+          >
+            PDF &amp; Share Report
           </Link>
           {v2Flags.siteStructureMap && (
             <Link
               href={`/structure${auditQuery}`}
-              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+              className="ledger-btn border bg-[var(--paper)] px-3 py-1.5 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--paper)]"
             >
               Site Structure Map
             </Link>
@@ -346,33 +411,35 @@ export function OverviewWorkspaceClient({
           {v2Flags.aiReadiness && (
             <Link
               href={`/ai-readiness${auditQuery}`}
-              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+              className="ledger-btn border bg-[var(--paper)] px-3 py-1.5 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--paper)]"
             >
               AI Search Readiness
             </Link>
           )}
-          {askYourAuditEnabled && (
-            <Link
-              href={`/ask${auditQuery}`}
-              className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
-            >
-              Ask Your Audit
-            </Link>
-          )}
           <Link
             href="/history"
-            className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+            className="ledger-btn border bg-[var(--paper)] px-3 py-1.5 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--paper)]"
           >
             History
           </Link>
           <Link
             href="/compare"
-            className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+            className="ledger-btn border bg-[var(--paper)] px-3 py-1.5 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--paper)]"
           >
             Compare
           </Link>
-        </div>
-      </section>
+        </nav>
+      )}
+
+      {/* Calm Human Verdict Card */}
+      <div className="border-l-2 border-[var(--ink)] bg-[var(--paper-elevated)] px-4 py-3 rounded-[2px] flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-[var(--ink)]">
+          {buildHealthVerdict(run.overallScore, topFiveTasks.length)}
+        </p>
+        <span className="font-mono-ledger text-xs text-[var(--ink-muted)] tabular-nums">
+          {openCount} open · {fixedCount} fixed
+        </span>
+      </div>
 
       {/* Audit Facts Strip */}
       <section
@@ -508,18 +575,28 @@ export function OverviewWorkspaceClient({
                       <span className="font-mono-ledger text-xs font-semibold border border-[var(--ink)] px-1.5 py-0.5 rounded-[2px] tabular-nums">
                         #{task.rank}
                       </span>
-                      <span className="font-mono-ledger text-xs font-semibold">
-                        {task.ruleId}
-                      </span>
+                      {viewMode === "developer" && (
+                        <span className="font-mono-ledger text-xs font-semibold">
+                          {task.ruleId}
+                        </span>
+                      )}
                       <SeverityMark severity={task.severity} />
                       <span className="font-mono-ledger text-[11px] text-[var(--ink-muted)] uppercase">
                         {task.affectedCount}{" "}
-                        {task.affectedCount === 1 ? "page" : "pages"} · {task.effort}
+                        {task.affectedCount === 1 ? "page" : "pages"} ·{" "}
+                        {viewMode === "simple"
+                          ? formatEffortLabel(task.effort)
+                          : task.effort}
                       </span>
                     </div>
                     <p className="text-sm font-medium text-[var(--ink)]">
                       {task.title}
                     </p>
+                    {viewMode === "simple" && task.expectedEffect && (
+                      <p className="text-xs text-[var(--ink-muted)]">
+                        {task.expectedEffect}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
@@ -531,7 +608,7 @@ export function OverviewWorkspaceClient({
                       }}
                       className="ledger-btn border px-2.5 py-1 font-mono-ledger text-xs uppercase rounded-[2px] hover:bg-[var(--paper-elevated)] cursor-pointer"
                     >
-                      Margin Note
+                      {viewMode === "simple" ? "How to fix" : "Margin Note"}
                     </button>
                     <Link
                       href={`/issues/${encodeURIComponent(task.ruleId)}${auditQuery}`}
@@ -545,21 +622,51 @@ export function OverviewWorkspaceClient({
             </div>
           </section>
 
-          <PageField
-            pages={run.pages}
-            selectedPath={selectedPath}
-            onSelectPath={(path) => {
-              setSelectedPath((prev) => (prev === path ? null : path));
-            }}
-          />
-
-          {performanceMetrics.length > 0 && (
-            <CwvRuledScales metrics={performanceMetrics} />
-          )}
-
-          <ExecutiveSummaryPanel
-            auditId={audit?.id}
-            isPersisted={Boolean(audit && !isSample)}
+          <LedgerTabs
+            ariaLabel="Deep-dive inspection sections"
+            activeId={activeDetailTab}
+            onChange={setActiveDetailTab}
+            tabs={[
+              {
+                id: "pages",
+                label: `Pages Checked (${run.pages.length})`,
+                content: (
+                  <PageField
+                    pages={run.pages}
+                    selectedPath={selectedPath}
+                    onSelectPath={(path) => {
+                      setSelectedPath((prev) => (prev === path ? null : path));
+                    }}
+                  />
+                ),
+              },
+              {
+                id: "speed",
+                label:
+                  performanceMetrics.length > 0
+                    ? `Speed & Vitals (${performanceMetrics.length})`
+                    : "Speed & Vitals",
+                content:
+                  performanceMetrics.length > 0 ? (
+                    <CwvRuledScales metrics={performanceMetrics} />
+                  ) : (
+                    <EmptyState
+                      title="No speed metrics captured on this check"
+                      description="Run a live check with PageSpeed Insights enabled to see mobile and desktop Core Web Vitals here."
+                    />
+                  ),
+              },
+              {
+                id: "briefing",
+                label: "Executive Brief",
+                content: (
+                  <ExecutiveSummaryPanel
+                    auditId={audit?.id}
+                    isPersisted={Boolean(audit && !isSample)}
+                  />
+                ),
+              },
+            ]}
           />
 
           <MlPredictionPlaceholder

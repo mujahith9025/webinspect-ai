@@ -184,8 +184,8 @@ async function SharedReportContent({ params }: { params: Promise<{ token: string
               {workspace.runSummary.targetUrl}
             </h1>
             <p className="text-xs font-mono-ledger text-[var(--ink-muted)]">
-              Scoring: {audit.scoring_version} · Lighthouse: {audit.lighthouse_version}{" "}
-              · Crawled {audit.pages_crawled}/{audit.max_pages} pages
+              {audit.pages_crawled}/{audit.max_pages} pages inspected · Private
+              read-only report (Scoring {audit.scoring_version})
             </p>
           </div>
         </header>

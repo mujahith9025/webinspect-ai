@@ -88,15 +88,14 @@ async function ReportsContent({
       <header className="border-b pb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-            08 // REPORT COVER, BRANDED STUDIO, PDF &amp; PRIVATE SHARES
+            08 // REPORTS &amp; SHARING
           </p>
           <h1 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight">
             PDF Dossier, Executive Briefing &amp; Share Links
           </h1>
           <p className="mt-1.5 text-sm text-[var(--ink-muted)] max-w-[65ch]">
-            Download an archival or agency-branded multi-page PDF, customize report
-            templates and section order with WCAG contrast validation, approve scheduled
-            reports, or issue revocable expiring client portal links.
+            Download a print-ready PDF, generate a quick executive summary, share an
+            expiring private client link, or customize agency branding.
           </p>
         </div>
 

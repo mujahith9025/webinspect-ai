@@ -645,6 +645,16 @@ describe("Phase 19 — Release Hardening, V1/V2/V3 Regression, Scale, Drift Moni
       expect(askSheetSource).toContain("Change snapshot / compare");
       expect(askSheetSource).toContain("ANSWER SUMMARY");
       expect(askSheetSource).toContain("useWorkspaceView");
+
+      const reportsSource = readFileSync(
+        path.resolve(process.cwd(), "src/components/ReportsClient.tsx"),
+        "utf8"
+      );
+      expect(reportsSource).toContain("SHARE PRIVATE REPORT LINK");
+      expect(reportsSource).toContain("Summary & Share");
+      expect(reportsSource).toContain("Custom domain setup (Optional)");
+      expect(reportsSource).toContain("Raw Export (MD / JSON)");
+      expect(reportsSource).toContain("useWorkspaceView");
     });
   });
 });

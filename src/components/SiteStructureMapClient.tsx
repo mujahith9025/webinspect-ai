@@ -9,6 +9,7 @@ import {
   LedgerButton,
   SampleBanner,
 } from "@/components/ledger/LedgerPrimitives";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 import type { AuditRecord } from "@/features/crawler/jobs";
 import {
   exportSiteStructureToCsv,
@@ -322,12 +323,16 @@ export function SiteStructureMapClient({
   featureEnabled?: boolean;
 }) {
   const router = useRouter();
+  const { viewMode } = useWorkspaceView();
   const [overlay, setOverlay] = useState<StructureOverlayMode>("health");
   const [folderFilter, setFolderFilter] = useState<string>("all");
   const [depthFilter, setDepthFilter] = useState<string>("all");
   const [issueFilter, setIssueFilter] = useState<StructureIssueFilter>("all");
   const [search, setSearch] = useState("");
   const [viewOverride, setViewOverride] = useState<"auto" | "plan" | "table">("auto");
+  const [showMoreFilters, setShowMoreFilters] = useState(() =>
+    Boolean(baselineAuditId)
+  );
   const [selectedUrl, setSelectedUrl] = useState<string>(
     graph.homeUrl || graph.nodes[0]?.url || ""
   );
@@ -583,6 +588,20 @@ export function SiteStructureMapClient({
       )
     : [];
 
+  const filtersExpanded =
+    showMoreFilters ||
+    viewMode === "developer" ||
+    folderFilter !== "all" ||
+    depthFilter !== "all" ||
+    issueFilter !== "all" ||
+    Boolean(baselineAuditId);
+
+  const overviewQuery = isSample
+    ? "?sample=1"
+    : selectedAuditId
+      ? `?auditId=${encodeURIComponent(selectedAuditId)}`
+      : "";
+
   return (
     <div className="space-y-8">
       {isSample && (
@@ -596,20 +615,38 @@ export function SiteStructureMapClient({
       <header className="border-b pb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1.5">
           <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-            ARCHITECTURAL SITE PLAN // {graph.origin}
+            {viewMode === "simple"
+              ? `SITE STRUCTURE MAP // ${graph.origin}`
+              : `ARCHITECTURAL SITE PLAN // ${graph.origin}`}
           </p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
             Site Structure Map &amp; Link Graph
           </h1>
           <p className="text-sm text-[var(--ink-muted)] max-w-[68ch]">
-            Ruled by BFS click depth from{" "}
-            <span className="font-mono-ledger">{graph.homePath}</span> after resolving
-            canonicals and redirects. Folders form labelled swimlanes; the
-            keyboard-accessible Tree Table mirrors all graph metrics.
+            {viewMode === "simple" ? (
+              <>
+                See how many clicks it takes to reach every page from{" "}
+                <span className="font-mono-ledger">{graph.homePath}</span>, plus
+                unlinked orphan pages, dead ends, and redirect chains.
+              </>
+            ) : (
+              <>
+                Ruled by BFS click depth from{" "}
+                <span className="font-mono-ledger">{graph.homePath}</span> after
+                resolving canonicals and redirects. Folders form labelled swimlanes; the
+                keyboard-accessible Tree Table mirrors all graph metrics.
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href={`/overview${overviewQuery}`}
+            className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase tracking-wider hover:bg-[var(--paper-elevated)]"
+          >
+            Back to Overview
+          </Link>
           <LedgerButton variant="secondary" onClick={handleExportImage}>
             Export Image
           </LedgerButton>
@@ -625,14 +662,22 @@ export function SiteStructureMapClient({
         className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"
       >
         {[
-          { label: "Total Nodes", value: graph.totalNodes, filter: "all" as const },
           {
-            label: "Orphan Candidates",
+            label: viewMode === "simple" ? "Pages Found" : "Total Nodes",
+            value: graph.totalNodes,
+            filter: "all" as const,
+          },
+          {
+            label: viewMode === "simple" ? "Orphan Pages" : "Orphan Candidates",
             value: graph.counts.orphans,
             filter: "orphan" as const,
             warn: graph.counts.orphans > 0,
           },
-          { label: "Link Hubs", value: graph.counts.hubs, filter: "hub" as const },
+          {
+            label: viewMode === "simple" ? "Key Link Hubs" : "Link Hubs",
+            value: graph.counts.hubs,
+            filter: "hub" as const,
+          },
           {
             label: "Dead Ends",
             value: graph.counts.deadEnds,
@@ -640,7 +685,7 @@ export function SiteStructureMapClient({
             warn: graph.counts.deadEnds > 0,
           },
           {
-            label: "Deep Pages (4+)",
+            label: viewMode === "simple" ? "Deep (4+ Clicks)" : "Deep Pages (4+)",
             value: graph.counts.deepPages,
             filter: "deep" as const,
             warn: graph.counts.deepPages > 0,
@@ -751,8 +796,8 @@ export function SiteStructureMapClient({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex-1 max-w-md">
             <label
               htmlFor="structure-search"
               className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
@@ -769,104 +814,121 @@ export function SiteStructureMapClient({
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="structure-folder"
-              className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
+          {viewMode === "simple" && (
+            <button
+              type="button"
+              aria-expanded={filtersExpanded}
+              onClick={() => setShowMoreFilters((prev) => !prev)}
+              className="min-h-[38px] border border-[var(--ink)]/50 bg-[var(--paper)] px-3 py-1.5 font-mono-ledger text-xs rounded-[2px] hover:border-[var(--ink)] self-start sm:self-auto cursor-pointer"
             >
-              Folder Block
-            </label>
-            <select
-              id="structure-folder"
-              value={folderFilter}
-              onChange={(e) => setFolderFilter(e.target.value)}
-              className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
-            >
-              <option value="all">All Folders ({graph.folderBlocks.length})</option>
-              {graph.folderBlocks.map((fb) => (
-                <option key={fb.folder} value={fb.folder}>
-                  {fb.label} ({fb.nodeCount})
-                </option>
-              ))}
-            </select>
-          </div>
+              {filtersExpanded
+                ? "Hide folder & compare filters ▴"
+                : "More filters & compare ▾"}
+            </button>
+          )}
+        </div>
 
-          <div>
-            <label
-              htmlFor="structure-depth"
-              className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
-            >
-              Click Depth
-            </label>
-            <select
-              id="structure-depth"
-              value={depthFilter}
-              onChange={(e) => setDepthFilter(e.target.value)}
-              className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
-            >
-              <option value="all">All Depths ({graph.totalNodes})</option>
-              {graph.depthColumns.map((col) => (
-                <option key={col.key} value={col.key}>
-                  {col.label} ({col.count})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="structure-issue-filter"
-              className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
-            >
-              Structure / Issue
-            </label>
-            <select
-              id="structure-issue-filter"
-              value={issueFilter}
-              onChange={(e) => setIssueFilter(e.target.value as StructureIssueFilter)}
-              className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
-            >
-              <option value="all">All Routes</option>
-              <option value="orphan">Orphan Candidates</option>
-              <option value="hub">Link Hubs</option>
-              <option value="dead_end">Dead Ends</option>
-              <option value="deep">Deep Pages (4+)</option>
-              <option value="redirect_link">Redirecting Internal Links</option>
-              <option value="has_issues">Has Open Issues</option>
-              <option value="critical">Critical Severity Only</option>
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="structure-compare"
-              className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
-            >
-              Compare Baseline Audit
-            </label>
-            <select
-              id="structure-compare"
-              value={baselineAuditId ?? ""}
-              onChange={(e) => handleBaselineChange(e.target.value)}
-              disabled={availableAudits.length < 2}
-              className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger disabled:opacity-60"
-            >
-              <option value="">
-                {availableAudits.length < 2
-                  ? "Single audit only"
-                  : "None (Current only)"}
-              </option>
-              {availableAudits
-                .filter((a) => a.id !== selectedAuditId)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {new Date(a.created_at).toLocaleDateString()} ·{" "}
-                    {a.pages_crawled ?? 0}p · score {a.overall_score ?? "—"}
+        {filtersExpanded && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t">
+            <div>
+              <label
+                htmlFor="structure-folder"
+                className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
+              >
+                Folder Block
+              </label>
+              <select
+                id="structure-folder"
+                value={folderFilter}
+                onChange={(e) => setFolderFilter(e.target.value)}
+                className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
+              >
+                <option value="all">All Folders ({graph.folderBlocks.length})</option>
+                {graph.folderBlocks.map((fb) => (
+                  <option key={fb.folder} value={fb.folder}>
+                    {fb.label} ({fb.nodeCount})
                   </option>
                 ))}
-            </select>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="structure-depth"
+                className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
+              >
+                Click Depth
+              </label>
+              <select
+                id="structure-depth"
+                value={depthFilter}
+                onChange={(e) => setDepthFilter(e.target.value)}
+                className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
+              >
+                <option value="all">All Depths ({graph.totalNodes})</option>
+                {graph.depthColumns.map((col) => (
+                  <option key={col.key} value={col.key}>
+                    {col.label} ({col.count})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="structure-issue-filter"
+                className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
+              >
+                Structure / Issue
+              </label>
+              <select
+                id="structure-issue-filter"
+                value={issueFilter}
+                onChange={(e) => setIssueFilter(e.target.value as StructureIssueFilter)}
+                className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger"
+              >
+                <option value="all">All Routes</option>
+                <option value="orphan">Orphan Candidates</option>
+                <option value="hub">Link Hubs</option>
+                <option value="dead_end">Dead Ends</option>
+                <option value="deep">Deep Pages (4+)</option>
+                <option value="redirect_link">Redirecting Internal Links</option>
+                <option value="has_issues">Has Open Issues</option>
+                <option value="critical">Critical Severity Only</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="structure-compare"
+                className="block font-mono-ledger text-[10px] uppercase text-[var(--ink-muted)] mb-1"
+              >
+                Compare Baseline Audit
+              </label>
+              <select
+                id="structure-compare"
+                value={baselineAuditId ?? ""}
+                onChange={(e) => handleBaselineChange(e.target.value)}
+                disabled={availableAudits.length < 2}
+                className="w-full min-h-[38px] rounded-[2px] border border-[var(--ink)] bg-[var(--paper)] px-2 text-xs font-mono-ledger disabled:opacity-60"
+              >
+                <option value="">
+                  {availableAudits.length < 2
+                    ? "Single audit only"
+                    : "None (Current only)"}
+                </option>
+                {availableAudits
+                  .filter((a) => a.id !== selectedAuditId)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {new Date(a.created_at).toLocaleDateString()} ·{" "}
+                      {a.pages_crawled ?? 0}p · score {a.overall_score ?? "—"}
+                    </option>
+                  ))}
+              </select>
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* Diff Strip (Added / Removed / Moved Pages) */}
@@ -1278,7 +1340,9 @@ export function SiteStructureMapClient({
             <div className="border border-[var(--ink)] bg-[var(--paper)] p-4 rounded-[2px] space-y-4">
               <div className="border-b pb-3 space-y-1">
                 <p className="font-mono-ledger text-[10px] uppercase tracking-widest text-[var(--ink-muted)]">
-                  NODE INSPECTOR // {activeNode.folder}
+                  {viewMode === "simple"
+                    ? `SELECTED PAGE // ${activeNode.folder}`
+                    : `NODE INSPECTOR // ${activeNode.folder}`}
                 </p>
                 <h2 className="text-base font-semibold font-mono-ledger break-all">
                   {activeNode.path}

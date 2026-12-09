@@ -8,6 +8,7 @@ import {
   LedgerButton,
   SampleBanner,
 } from "@/components/ledger/LedgerPrimitives";
+import { useWorkspaceView } from "@/components/workspace/WorkspaceProvider";
 import type { AiReadinessReport } from "@/features/ai-readiness/analyzer";
 import {
   buildRobotsAccessMatrix,
@@ -73,6 +74,7 @@ export function AiReadinessClient({
   isSample: boolean;
   featureEnabled?: boolean;
 }) {
+  const { viewMode } = useWorkspaceView();
   const [testPath, setTestPath] = useState("/");
   const [selectedCell, setSelectedCell] = useState<RobotsMatrixCell | null>(null);
   const [selectedPageUrl, setSelectedPageUrl] = useState<string>(
@@ -177,21 +179,66 @@ export function AiReadinessClient({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <p className="font-mono-ledger text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-              16 // AI SEARCH READINESS · RULESET v{report.rulesVersion} (LAST CHECKED{" "}
-              {report.lastChecked})
+              {viewMode === "simple"
+                ? `16 // AI SEARCH READINESS · CHECKED ${report.lastChecked}`
+                : `16 // AI SEARCH READINESS · RULESET v${report.rulesVersion} (LAST CHECKED ${report.lastChecked})`}
             </p>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
               AI Crawler Access, Rendering &amp; Citation Signals
             </h1>
+            {viewMode === "simple" && (
+              <p className="text-sm text-[var(--ink-muted)] max-w-[65ch]">
+                See which AI search engines and model trainers can read your site, how
+                much content loads without JavaScript, and generate a clean{" "}
+                <code>robots.txt</code> draft.
+              </p>
+            )}
           </div>
-          {auditId && (
+          {(auditId || isSample) && (
             <Link
-              href={`/overview?auditId=${encodeURIComponent(auditId)}`}
+              href={
+                isSample
+                  ? "/overview?sample=1"
+                  : `/overview?auditId=${encodeURIComponent(auditId!)}`
+              }
               className="ledger-btn border bg-[var(--paper)] px-3 py-2 font-mono-ledger text-xs uppercase hover:bg-[var(--paper-elevated)]"
             >
               Back to Overview
             </Link>
           )}
+        </div>
+
+        {/* At-a-Glance Readiness Strip */}
+        <div
+          aria-label="AI readiness quick summary"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1"
+        >
+          <div className="border bg-[var(--paper-elevated)] p-3 rounded-[2px]">
+            <p className="font-mono-ledger text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+              AI Search Bots ({testPath || "/"})
+            </p>
+            <p className="ledger-numeral text-xl font-semibold mt-0.5">
+              {liveMatrix.summary.searchAllowedCount}/
+              {liveMatrix.summary.searchTotalCount} allowed
+            </p>
+          </div>
+          <div className="border bg-[var(--paper-elevated)] p-3 rounded-[2px]">
+            <p className="font-mono-ledger text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+              Training Crawlers ({testPath || "/"})
+            </p>
+            <p className="ledger-numeral text-xl font-semibold mt-0.5">
+              {liveMatrix.summary.trainingAllowedCount}/
+              {liveMatrix.summary.trainingTotalCount} allowed
+            </p>
+          </div>
+          <div className="border bg-[var(--paper-elevated)] p-3 rounded-[2px]">
+            <p className="font-mono-ledger text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+              Readable Without JS ({activeDiff?.path ?? "/"})
+            </p>
+            <p className="ledger-numeral text-xl font-semibold mt-0.5">
+              {activeDiff ? `${activeDiff.rawCoveragePercent}% static HTML` : "N/A"}
+            </p>
+          </div>
         </div>
 
         <div
@@ -211,17 +258,35 @@ export function AiReadinessClient({
               id="robots-matrix-heading"
               className="text-lg font-semibold tracking-tight"
             >
-              1. Ruled AI Crawler Access Matrix (RFC 9309 Precedence)
+              {viewMode === "simple"
+                ? "1. Which AI Bots Can Access Your Site (robots.txt)"
+                : "1. Ruled AI Crawler Access Matrix (RFC 9309 Precedence)"}
             </h2>
             <p className="text-xs text-[var(--ink-muted)]">
-              Evaluated from{" "}
-              <span className="font-mono-ledger">
-                {report.origin}/robots.txt{" "}
-                {report.robotsTxtStatus
-                  ? `(HTTP ${report.robotsTxtStatus})`
-                  : "(not fetched)"}
-              </span>
-              . Click any cell to view the matched directive and line number.
+              {viewMode === "simple" ? (
+                <>
+                  Checked against{" "}
+                  <span className="font-mono-ledger">
+                    {report.origin}/robots.txt{" "}
+                    {report.robotsTxtStatus
+                      ? `(HTTP ${report.robotsTxtStatus})`
+                      : "(not fetched)"}
+                  </span>
+                  . Click any cell to see the exact rule—or enter a page path to test
+                  it.
+                </>
+              ) : (
+                <>
+                  Evaluated from{" "}
+                  <span className="font-mono-ledger">
+                    {report.origin}/robots.txt{" "}
+                    {report.robotsTxtStatus
+                      ? `(HTTP ${report.robotsTxtStatus})`
+                      : "(not fetched)"}
+                  </span>
+                  . Click any cell to view the matched directive and line number.
+                </>
+              )}
             </p>
           </div>
 
@@ -432,7 +497,11 @@ export function AiReadinessClient({
                     No substantial visible text sentences present in raw static HTML.
                   </p>
                 ) : (
-                  <ul className="space-y-2 text-xs">
+                  <ul
+                    tabIndex={0}
+                    aria-label="Raw server HTML extracted text"
+                    className="space-y-2 text-xs max-h-72 overflow-y-auto pr-1"
+                  >
                     {activeDiff.rawSegments.map((seg, idx) => (
                       <li
                         key={idx}
@@ -459,7 +528,11 @@ export function AiReadinessClient({
                     No rendered visible sentences captured.
                   </p>
                 ) : (
-                  <ul className="space-y-2 text-xs">
+                  <ul
+                    tabIndex={0}
+                    aria-label="Rendered DOM extracted text"
+                    className="space-y-2 text-xs max-h-72 overflow-y-auto pr-1"
+                  >
                     {activeDiff.renderedSegments.map((seg, idx) => (
                       <li
                         key={idx}
@@ -656,13 +729,17 @@ export function AiReadinessClient({
           >
             <div className="border-b pb-2.5">
               <p className="font-mono-ledger text-[10px] uppercase tracking-widest text-[var(--signal)]">
-                DRAFT WORKBENCH // NEVER APPLIED AUTOMATICALLY
+                {viewMode === "simple"
+                  ? "DRAFT HELPER // REVIEW BEFORE PUBLISHING"
+                  : "DRAFT WORKBENCH // NEVER APPLIED AUTOMATICALLY"}
               </p>
               <h2
                 id="draft-generator-heading"
                 className="text-base font-semibold mt-0.5"
               >
-                robots.txt Draft Generator
+                {viewMode === "simple"
+                  ? "robots.txt Draft Helper"
+                  : "robots.txt Draft Generator"}
               </h2>
             </div>
 
